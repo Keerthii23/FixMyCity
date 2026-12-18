@@ -239,7 +239,7 @@ public class CivicIssueService {
     }
 
     @Transactional(readOnly = true)
-    public IssuePageResponse getAssignedIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, String query, boolean priorityFirst) {
+    public IssuePageResponse getAssignedIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, Long categoryId, String query, boolean priorityFirst) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
         String normalizedQuery = normalizeQueueQuery(query);
@@ -252,6 +252,7 @@ public class CivicIssueService {
             predicates.add(criteriaBuilder.equal(root.get("assignedEmployee").get("id"), employee.getId()));
             if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
             if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            if (categoryId != null) predicates.add(criteriaBuilder.equal(root.get("category").get("id"), categoryId));
             if (normalizedQuery != null) {
                 String pattern = "%" + normalizedQuery + "%";
                 predicates.add(criteriaBuilder.or(
@@ -270,7 +271,7 @@ public class CivicIssueService {
     }
 
     @Transactional(readOnly = true)
-    public IssuePageResponse getDepartmentIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, String query, boolean priorityFirst) {
+    public IssuePageResponse getDepartmentIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, Long categoryId, String query, boolean priorityFirst) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
         String normalizedQuery = normalizeQueueQuery(query);
@@ -286,6 +287,7 @@ public class CivicIssueService {
             predicates.add(criteriaBuilder.equal(root.get("assignedDepartment").get("id"), administrator.getDepartment().getId()));
             if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
             if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            if (categoryId != null) predicates.add(criteriaBuilder.equal(root.get("category").get("id"), categoryId));
             if (normalizedQuery != null) {
                 String pattern = "%" + normalizedQuery + "%";
                 predicates.add(criteriaBuilder.or(
