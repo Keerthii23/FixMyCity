@@ -134,14 +134,15 @@ public class CivicIssueService {
 
     @Transactional(readOnly = true)
     public IssuePageResponse searchMyIssues(String email, IssueStatus status, Long categoryId, IssuePriority priority,
-                                            Instant createdFrom, Instant createdTo, int page, int size) {
+                                            Instant createdFrom, Instant createdTo, String query, int page, int size) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
         if (createdFrom != null && createdTo != null && createdFrom.isAfter(createdTo)) {
             throw new IllegalArgumentException("createdFrom must be earlier than or equal to createdTo.");
         }
+        String normalizedQuery = normalizeCitizenSearchQuery(query);
         UserAccount reporter = findEnabledUser(email);
-        Specification<CivicIssue> specification = (root, query, criteriaBuilder) -> {
+        Specification<CivicIssue> specification = (root, criteriaQuery, criteriaBuilder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(criteriaBuilder.equal(root.get("reporter").get("id"), reporter.getId()));
             if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
@@ -149,6 +150,12 @@ public class CivicIssueService {
             if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
             if (createdFrom != null) predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
             if (createdTo != null) predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("createdAt"), createdTo));
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern)));
+            }
             return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
         Page<CivicIssue> result = civicIssueRepository.findAll(specification,
@@ -156,6 +163,15 @@ public class CivicIssueService {
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
                 result.isFirst(), result.isLast());
+    }
+
+    private String normalizeCitizenSearchQuery(String query) {
+        if (query == null || query.isBlank()) return null;
+        String normalized = query.trim().replace("%", "").replace("_", "").toLowerCase(Locale.ROOT);
+        if (normalized.length() < 3 || normalized.length() > 120) {
+            throw new IllegalArgumentException("Search text must contain between 3 and 120 characters.");
+        }
+        return normalized;
     }
 
     @Transactional(readOnly = true)
