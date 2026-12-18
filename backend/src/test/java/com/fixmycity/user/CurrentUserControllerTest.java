@@ -35,6 +35,8 @@ class CurrentUserControllerTest {
                 .andExpect(jsonPath("$.fullName").value("Profile Citizen"))
                 .andExpect(jsonPath("$.email").value(account.getEmail()))
                 .andExpect(jsonPath("$.role").value("CITIZEN"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty())
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
         assertThat(account.getPasswordHash()).startsWith("$2");
     }
@@ -49,12 +51,15 @@ class CurrentUserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Updated Profile Name"))
                 .andExpect(jsonPath("$.email").value(account.getEmail()))
-                .andExpect(jsonPath("$.role").value("CITIZEN"));
+                .andExpect(jsonPath("$.role").value("CITIZEN"))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty());
 
         UserAccount updated = userRepository.findById(account.getId()).orElseThrow();
         assertThat(updated.getFullName()).isEqualTo("Updated Profile Name");
         assertThat(updated.getEmail()).isEqualTo(account.getEmail());
         assertThat(updated.getRole()).isEqualTo(UserRole.CITIZEN);
+        assertThat(updated.getUpdatedAt()).isAfterOrEqualTo(updated.getCreatedAt());
         assertThat(auditEvents.countByActor_IdAndAction(account.getId(), AuditAction.PROFILE_UPDATED)).isEqualTo(1);
     }
 
