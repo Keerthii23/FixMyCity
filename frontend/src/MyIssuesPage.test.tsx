@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { getIssueCategories, searchMyIssues } from "./services/issueService";
+import { getIssueCategories, getMyIssueStatusHistory, searchMyIssues } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -13,7 +13,7 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
 
 const issue = {
@@ -53,6 +53,29 @@ describe("citizen issue history page", () => {
       page: 0, size: 10
     }));
     expect(screen.getByRole("combobox", { name: "Filter by category" })).toHaveValue("ALL");
+  });
+
+  it("loads and displays a status timeline", async () => {
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    vi.mocked(getMyIssueStatusHistory).mockResolvedValue([{ id: 1, previousStatus: "OPEN", newStatus: "IN_REVIEW", comment: "Assigned for review", changedByName: "City Officer", changedAt: "2026-12-18T10:00:00Z" }]);
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.click(screen.getByRole("button", { name: "View status history" }));
+    expect(await screen.findByText("OPEN → IN REVIEW")).toBeInTheDocument();
+    expect(screen.getByText("Assigned for review")).toBeInTheDocument();
+    expect(screen.getByText(/Updated by City Officer/)).toBeInTheDocument();
+    expect(getMyIssueStatusHistory).toHaveBeenCalledWith("citizen-token", 12);
+  });
+
+  it("shows an empty state for issues without status transitions", async () => {
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    vi.mocked(getMyIssueStatusHistory).mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.click(screen.getByRole("button", { name: "View status history" }));
+    expect(await screen.findByText("No status changes have been recorded yet.")).toBeInTheDocument();
   });
 
   it("renders the citizen's issues and their current statuses", async () => {

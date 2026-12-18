@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { getIssueCategories, searchMyIssues, type CreatedIssue, type IssueCategory } from "../services/issueService";
+import { getIssueCategories, getMyIssueStatusHistory, searchMyIssues, type CreatedIssue, type IssueCategory, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 
@@ -21,6 +21,10 @@ function MyIssuesPage() {
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [expandedIssueId, setExpandedIssueId] = useState<number | null>(null);
+  const [historyByIssue, setHistoryByIssue] = useState<Record<number, IssueStatusHistoryEntry[]>>({});
+  const [historyLoadingId, setHistoryLoadingId] = useState<number | null>(null);
+  const [historyErrors, setHistoryErrors] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -82,6 +86,22 @@ function MyIssuesPage() {
   function updateCreatedTo(value: string) {
     setCreatedTo(value);
     setPage(0);
+  }
+
+  async function toggleIssueHistory(issueId: number) {
+    if (expandedIssueId === issueId) { setExpandedIssueId(null); return; }
+    setExpandedIssueId(issueId);
+    if (historyByIssue[issueId] || historyLoadingId === issueId) return;
+    setHistoryLoadingId(issueId);
+    setHistoryErrors((current) => ({ ...current, [issueId]: "" }));
+    try {
+      const history = await getMyIssueStatusHistory(accessToken!, issueId);
+      setHistoryByIssue((current) => ({ ...current, [issueId]: history }));
+    } catch {
+      setHistoryErrors((current) => ({ ...current, [issueId]: "Unable to load status history. Please try again." }));
+    } finally {
+      setHistoryLoadingId((current) => current === issueId ? null : current);
+    }
   }
 
   function clearFilters() {
@@ -177,6 +197,13 @@ function MyIssuesPage() {
                 <p className="issue-category">{issue.categoryName} · #{issue.id} · {issue.priority}</p>
                 <p className="issue-description">{issue.description}</p>
                 <p className="issue-date">Submitted {new Date(issue.createdAt).toLocaleDateString()}</p>
+                <button className="secondary-link" type="button" aria-expanded={expandedIssueId === issue.id} aria-controls={"issue-history-" + issue.id} onClick={() => void toggleIssueHistory(issue.id)}>{expandedIssueId === issue.id ? "Hide status history" : "View status history"}</button>
+                {expandedIssueId === issue.id && <section id={"issue-history-" + issue.id} aria-label={"Status history for " + issue.title}>
+                  {historyLoadingId === issue.id && <p role="status">Loading status history…</p>}
+                  {historyErrors[issue.id] && <p role="alert">{historyErrors[issue.id]}</p>}
+                  {historyByIssue[issue.id]?.length === 0 && <p>No status changes have been recorded yet.</p>}
+                  {!!historyByIssue[issue.id]?.length && <ol className="issue-history-list">{historyByIssue[issue.id].map((entry) => <li key={entry.id}><strong>{entry.previousStatus ? entry.previousStatus.replaceAll("_", " ") + " → " : ""}{entry.newStatus.replaceAll("_", " ")}</strong><p>{entry.comment}</p><p>Updated by {entry.changedByName} · {new Date(entry.changedAt).toLocaleString()}</p></li>)}</ol>}
+                </section>}
               </li>
             ))}
           </ul>
