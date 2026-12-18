@@ -2,6 +2,7 @@ package com.fixmycity.notification;
 
 import com.fixmycity.notification.dto.NotificationReadAllResponse;
 import com.fixmycity.notification.dto.NotificationResponse;
+import com.fixmycity.notification.dto.NotificationUnreadCountResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
@@ -20,6 +21,11 @@ public class NotificationController {
 
     public NotificationController(NotificationService notificationService) {
         this.notificationService = notificationService;
+    }
+
+    @GetMapping("/unread-count")
+    public NotificationUnreadCountResponse getUnreadCount(@AuthenticationPrincipal Jwt jwt) {
+        return new NotificationUnreadCountResponse(notificationService.getUnreadCount(jwt.getSubject()));
     }
 
     @GetMapping("/mine")
