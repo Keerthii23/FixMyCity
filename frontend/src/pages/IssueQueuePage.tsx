@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import IssueSlaIndicator from "../components/IssueSlaIndicator";
 import { getApiErrorMessage } from "../services/authService";
-import { getAssignedIssueStatusHistory, getIssueAttachments, updateIssueStatus, uploadIssueAttachment, type CreatedIssue, type IssueAttachment, type IssuePage, type IssueStatusHistoryEntry } from "../services/issueService";
+import { getAssignedIssueStatusHistory, getIssueAttachments, getIssueCategories, updateIssueStatus, uploadIssueAttachment, type CreatedIssue, type IssueCategory, type IssueAttachment, type IssuePage, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 type QueueRole = "EMPLOYEE" | "DEPARTMENT_ADMIN";
@@ -13,7 +13,7 @@ interface IssueQueuePageProps {
   title: string;
   emptyTitle: string;
   emptyDescription: string;
-  loadPage: (token: string, page: number, size: number, status?: string, priority?: string, query?: string) => Promise<IssuePage<CreatedIssue>>;
+  loadPage: (token: string, page: number, size: number, status?: string, priority?: string, query?: string, categoryId?: number) => Promise<IssuePage<CreatedIssue>>;
 }
 
 function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }: IssueQueuePageProps) {
@@ -22,6 +22,8 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [categories, setCategories] = useState<IssueCategory[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,16 +40,24 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [evidenceErrors, setEvidenceErrors] = useState<Record<number, string>>({});
 
   useEffect(() => {
+    let active = true;
+    getIssueCategories()
+      .then((items) => { if (active) setCategories(items); })
+      .catch(() => { if (active) setCategories([]); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (!accessToken || user?.role !== role) return;
     let active = true;
     setLoading(true);
     setError("");
-    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined)
+    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined, categoryFilter === "ALL" ? undefined : Number(categoryFilter))
       .then((response) => { if (active) setResult(response); })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter, searchQuery]);
+  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter, searchQuery, categoryFilter]);
 
 
   async function handleStatusUpdate(issue: CreatedIssue, nextStatus: "IN_PROGRESS" | "RESOLVED") {
@@ -153,8 +163,13 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
               <option value="ALL">All priorities</option><option value="LOW">Low</option>
               <option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="URGENT">Urgent</option>
             </select></label>
-            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL" && !searchQuery}
-              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setSearchInput(""); setSearchQuery(""); setPage(0); }}>Clear filters</button>
+            <label>Category <select aria-label={`Filter ${role === "EMPLOYEE" ? "assigned" : "department"} issues by category`} value={categoryFilter}
+              onChange={(event) => { setCategoryFilter(event.target.value); setPage(0); }}>
+              <option value="ALL">All categories</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select></label>
+            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !searchQuery}
+              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setCategoryFilter("ALL"); setSearchInput(""); setSearchQuery(""); setPage(0); }}>Clear filters</button>
         </div>
         {loading && <p role="status" className="history-message">Loading assigned issues…</p>}
         {error && <p role="alert" className="form-error">{error}</p>}

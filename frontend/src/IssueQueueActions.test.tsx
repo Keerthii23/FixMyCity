@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IssueQueuePage from "./pages/IssueQueuePage";
 import type { CreatedIssue, IssuePage } from "./services/issueService";
 
-const mocks = vi.hoisted(() => ({ updateIssueStatus: vi.fn(), getAssignedIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), uploadIssueAttachment: vi.fn() }));
+const mocks = vi.hoisted(() => ({ updateIssueStatus: vi.fn(), getAssignedIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), uploadIssueAttachment: vi.fn(), getIssueCategories: vi.fn() }));
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
     accessToken: "staff-token",
@@ -15,7 +15,7 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ updateIssueStatus: mocks.updateIssueStatus, getAssignedIssueStatusHistory: mocks.getAssignedIssueStatusHistory, getIssueAttachments: mocks.getIssueAttachments, uploadIssueAttachment: mocks.uploadIssueAttachment }));
+vi.mock("./services/issueService", () => ({ updateIssueStatus: mocks.updateIssueStatus, getAssignedIssueStatusHistory: mocks.getAssignedIssueStatusHistory, getIssueAttachments: mocks.getIssueAttachments, uploadIssueAttachment: mocks.uploadIssueAttachment, getIssueCategories: mocks.getIssueCategories }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to update issue status." }));
 
 const assignedIssue: CreatedIssue = {
@@ -35,7 +35,7 @@ function pageWith(issue: CreatedIssue) {
 }
 
 describe("issue queue status actions", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); mocks.getIssueCategories.mockResolvedValue([]); });
   afterEach(() => cleanup());
 
   it("loads an assigned issue timeline on demand and reuses the cached result", async () => {

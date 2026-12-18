@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EmployeeIssuesPage from "./pages/EmployeeIssuesPage";
-import { getEmployeeIssues } from "./services/issueService";
+import { getEmployeeIssues, getIssueCategories } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -14,7 +14,7 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ getEmployeeIssues: vi.fn() }));
+vi.mock("./services/issueService", () => ({ getEmployeeIssues: vi.fn(), getIssueCategories: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load assigned issues." }));
 
 const assignedIssue = {
@@ -37,7 +37,7 @@ const assignedIssue = {
 };
 
 describe("employee assigned issues page", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); vi.mocked(getIssueCategories).mockResolvedValue([{ id: 3, name: "Street Lighting", slug: "street-lighting", description: "Lighting issues" }]); });
   afterEach(() => cleanup());
 
   it("loads only the authenticated employee's assigned issue page", async () => {
@@ -56,7 +56,7 @@ describe("employee assigned issues page", () => {
     expect(screen.getByText(/Department: Electrical/)).toBeInTheDocument();
     expect(screen.getByText("ASSIGNED")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "SLA breached" })).toBeInTheDocument();
-    expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10, undefined, undefined, undefined);
+    expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10, undefined, undefined, undefined, undefined);
   });
 
   it("filters assigned issues by status and priority", async () => {
@@ -67,9 +67,9 @@ describe("employee assigned issues page", () => {
     render(<MemoryRouter><EmployeeIssuesPage /></MemoryRouter>);
     await screen.findByRole("heading", { name: "My assigned issues" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by status" }), "IN_PROGRESS");
-    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", undefined, undefined));
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", undefined, undefined, undefined));
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by priority" }), "HIGH");
-    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", "HIGH", undefined));
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", "HIGH", undefined, undefined));
   });
 
   it("searches assigned issues by title or description", async () => {
@@ -79,7 +79,18 @@ describe("employee assigned issues page", () => {
     await screen.findByRole("heading", { name: "My assigned issues" });
     await user.type(screen.getByRole("searchbox", { name: "Search assigned issues" }), "broken street light");
     await user.click(screen.getByRole("button", { name: "Search queue" }));
-    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, undefined, undefined, "broken street light"));
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, undefined, undefined, "broken street light", undefined));
+  });
+
+  it("filters the employee queue by category", async () => {
+    vi.mocked(getEmployeeIssues).mockResolvedValue({
+      items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><EmployeeIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "My assigned issues" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by category" }), "3");
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, undefined, undefined, undefined, 3));
   });
 
   it("shows an empty state when no issues are assigned", async () => {
