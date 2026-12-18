@@ -86,7 +86,7 @@ describe("notifications page", () => {
     await user.click(screen.getByRole("button", { name: /mark all as read/i }));
 
     await waitFor(() => expect(mocks.markAllNotificationsRead).toHaveBeenCalledWith("test-token"));
-    expect(screen.getByText("0 unread on this page · 10 total notifications.")).toBeInTheDocument();
+    expect(screen.getByText("0 unread notifications · 10 notifications in this view.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /mark as read/i })).not.toBeInTheDocument();
   });
 
