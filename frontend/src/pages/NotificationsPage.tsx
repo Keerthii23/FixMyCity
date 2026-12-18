@@ -132,7 +132,7 @@ function NotificationsPage() {
                   </span>
                 </div>
                 <p className="issue-description">{item.message}</p>
-                {item.issueId !== null && <p className="issue-category">Related issue #{item.issueId}</p>}
+                {item.issueId !== null && <p className="issue-category">Related issue #{item.issueId} · <Link to="/issues/mine" aria-label={`View report #${item.issueId}`}>View report</Link></p>}
                 <p className="issue-date">{new Date(item.createdAt).toLocaleString()}</p>
                 {!item.read && (
                   <button className="secondary-link" type="button" onClick={() => void handleMarkRead(item.id)}>
