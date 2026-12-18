@@ -95,6 +95,23 @@ public class CivicIssueService {
     }
 
     @Transactional(readOnly = true)
+    public List<IssueStatusHistoryResponse> getAssignedIssueStatusHistory(String email, Long issueId) {
+        UserAccount employee = findEnabledUser(email);
+        if (employee.getRole() != UserRole.EMPLOYEE) {
+            throw new AccessDeniedException("Only employees can view assigned issue history.");
+        }
+        CivicIssue issue = civicIssueRepository.findById(issueId)
+                .filter(value -> value.getAssignedEmployee() != null
+                        && value.getAssignedEmployee().getId().equals(employee.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        return historyRepository.findAllByIssue_IdOrderByChangedAtAscIdAsc(issue.getId()).stream()
+                .map(history -> new IssueStatusHistoryResponse(history.getId(), history.getPreviousStatus(),
+                        history.getNewStatus(), history.getComment(), history.getChangedBy().getFullName(),
+                        history.getChangedAt()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public IssuePageResponse searchMyIssues(String email, IssueStatus status, Long categoryId, IssuePriority priority,
                                             Instant createdFrom, Instant createdTo, int page, int size) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
