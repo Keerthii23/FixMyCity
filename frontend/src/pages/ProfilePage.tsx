@@ -11,6 +11,7 @@ function ProfilePage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
+  const token = accessToken;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,7 +24,7 @@ function ProfilePage() {
     }
     setSubmitting(true);
     try {
-      const updatedUser = await updateProfile(accessToken, normalizedName);
+      const updatedUser = await updateProfile(token, normalizedName);
       updateUser(updatedUser);
       setFullName(updatedUser.fullName);
       setSuccess("Your profile has been updated.");
