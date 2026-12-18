@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { downloadIssueAttachment, getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueStatusHistoryEntry } from "../services/issueService";
+import { addIssueComment, downloadIssueAttachment, getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 
@@ -29,6 +29,10 @@ function MyIssuesPage() {
   const [attachmentsByIssue, setAttachmentsByIssue] = useState<Record<number, IssueAttachment[]>>({});
   const [attachmentLoadingId, setAttachmentLoadingId] = useState<number | null>(null);
   const [attachmentErrors, setAttachmentErrors] = useState<Record<number, string>>({});
+  const [followUpDrafts, setFollowUpDrafts] = useState<Record<number, string>>({});
+  const [followUpSubmittingId, setFollowUpSubmittingId] = useState<number | null>(null);
+  const [followUpErrors, setFollowUpErrors] = useState<Record<number, string>>({});
+  const [followUpSuccess, setFollowUpSuccess] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -135,6 +139,27 @@ function MyIssuesPage() {
       URL.revokeObjectURL(url);
     } catch {
       setAttachmentErrors((current) => ({ ...current, [issueId]: "Unable to download this evidence file." }));
+    }
+  }
+
+  async function handleAddFollowUp(issue: CreatedIssue) {
+    if (!accessToken) return;
+    const comment = (followUpDrafts[issue.id] ?? "").trim();
+    if (!comment) return;
+    setFollowUpSubmittingId(issue.id);
+    setFollowUpErrors((current) => ({ ...current, [issue.id]: "" }));
+    setFollowUpSuccess((current) => ({ ...current, [issue.id]: "" }));
+    try {
+      const existingHistory = historyByIssue[issue.id] ?? await getMyIssueStatusHistory(accessToken, issue.id);
+      const entry = await addIssueComment(accessToken, issue.id, comment);
+      setHistoryByIssue((current) => ({ ...current, [issue.id]: [...existingHistory, entry] }));
+      setExpandedIssueId(issue.id);
+      setFollowUpDrafts((current) => ({ ...current, [issue.id]: "" }));
+      setFollowUpSuccess((current) => ({ ...current, [issue.id]: "Your follow-up was added to the issue history." }));
+    } catch (requestError) {
+      setFollowUpErrors((current) => ({ ...current, [issue.id]: getApiErrorMessage(requestError) }));
+    } finally {
+      setFollowUpSubmittingId((current) => current === issue.id ? null : current);
     }
   }
 
@@ -246,6 +271,20 @@ function MyIssuesPage() {
                     <button className="secondary-link" type="button" onClick={() => void handleDownloadAttachment(issue.id, attachment)}>Download evidence</button>
                   </li>)}</ul>}
                 </section>}
+                {issue.status !== "RESOLVED" && issue.status !== "REJECTED" && (
+                  <form className="follow-up-form" onSubmit={(event) => { event.preventDefault(); void handleAddFollowUp(issue); }}>
+                    <label htmlFor={"follow-up-" + issue.id}>Add a follow-up comment</label>
+                    <textarea id={"follow-up-" + issue.id} maxLength={500} rows={2}
+                      value={followUpDrafts[issue.id] ?? ""}
+                      onChange={(event) => setFollowUpDrafts((current) => ({ ...current, [issue.id]: event.target.value }))}
+                      placeholder="Share any new information about this issue." />
+                    {followUpErrors[issue.id] && <p role="alert" className="form-error">{followUpErrors[issue.id]}</p>}
+                    {followUpSuccess[issue.id] && <p role="status" className="field-hint">{followUpSuccess[issue.id]}</p>}
+                    <button className="secondary-link" type="submit" disabled={followUpSubmittingId === issue.id || !(followUpDrafts[issue.id] ?? "").trim()}>
+                      {followUpSubmittingId === issue.id ? "Posting…" : "Post follow-up"}
+                    </button>
+                  </form>
+                )}
                 {expandedIssueId === issue.id && <section id={"issue-history-" + issue.id} aria-label={"Status history for " + issue.title}>
                   {historyLoadingId === issue.id && <p role="status">Loading status history…</p>}
                   {historyErrors[issue.id] && <p role="alert">{historyErrors[issue.id]}</p>}

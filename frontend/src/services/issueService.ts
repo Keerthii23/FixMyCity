@@ -116,6 +116,13 @@ export async function getAssignedIssueStatusHistory(token: string, issueId: numb
   return response.data;
 }
 
+export async function addIssueComment(token: string, issueId: number, comment: string): Promise<IssueStatusHistoryEntry> {
+  const response = await apiClient.post<IssueStatusHistoryEntry>(`/api/v1/issues/${issueId}/comments`, { comment }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
 export async function getMyIssueStatusHistory(token: string, issueId: number): Promise<IssueStatusHistoryEntry[]> {
   const response = await apiClient.get<IssueStatusHistoryEntry[]>("/api/v1/issues/" + issueId + "/history", { headers: { Authorization: "Bearer " + token } });
   return response.data;

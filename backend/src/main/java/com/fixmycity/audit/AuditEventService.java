@@ -45,6 +45,10 @@ public class AuditEventService {
         repository.save(new AuditEvent(actor, AuditAction.ISSUE_ATTACHMENT_UPLOADED, "ISSUE_ATTACHMENT",
                 attachmentId, "A file was attached to a civic issue.", MDC.get("requestId")));
     }
+    public void recordCitizenCommentAdded(CivicIssue issue, UserAccount actor) {
+        repository.save(new AuditEvent(actor, AuditAction.CITIZEN_COMMENT_ADDED, "CIVIC_ISSUE",
+                issue.getId(), "A citizen added a follow-up comment.", MDC.get("requestId")));
+    }
     public void recordPasswordChanged(UserAccount account) {
         repository.save(new AuditEvent(account, AuditAction.PASSWORD_CHANGED, "USER_ACCOUNT",
                 account.getId(), "A user changed their password.", MDC.get("requestId")));

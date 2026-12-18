@@ -4,6 +4,7 @@ import com.fixmycity.issue.dto.CreateIssueRequest;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import com.fixmycity.issue.dto.IssueCommentRequest;
 import com.fixmycity.issue.dto.SimilarIssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import jakarta.validation.Valid;
@@ -51,6 +52,14 @@ public class CivicIssueController {
     @GetMapping("/{issueId}")
     public IssueResponse getMyIssue(@AuthenticationPrincipal Jwt jwt, @PathVariable Long issueId) {
         return service.getMyIssue(jwt.getSubject(), issueId);
+    }
+
+    @PostMapping("/{issueId}/comments")
+    @PreAuthorize("hasRole('CITIZEN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public IssueStatusHistoryResponse addCitizenComment(@AuthenticationPrincipal Jwt jwt, @PathVariable Long issueId,
+            @Valid @RequestBody IssueCommentRequest request) {
+        return service.addCitizenComment(jwt.getSubject(), issueId, request);
     }
 
     @GetMapping("/{issueId}/history")

@@ -16,6 +16,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,6 +87,58 @@ class CitizenIssueSearchControllerTest {
         mockMvc.perform(get("/api/v1/issues/similar?categoryId=1&query=ab")
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void citizenCanAddFollowUpCommentWithoutChangingIssueStatus() throws Exception {
+        UserAccount citizen = createCitizen("follow-up-owner");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issues.saveAndFlush(new CivicIssue("Follow-up report", "A report awaiting review.", category, citizen));
+
+        mockMvc.perform(post("/api/v1/issues/" + issue.getId() + "/comments")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"The problem is still present after rain.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.previousStatus").value("OPEN"))
+                .andExpect(jsonPath("$.newStatus").value("OPEN"))
+                .andExpect(jsonPath("$.comment").value("The problem is still present after rain."))
+                .andExpect(jsonPath("$.changedByName").value("Search Citizen"));
+
+        mockMvc.perform(get("/api/v1/issues/" + issue.getId() + "/history")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].newStatus").value("OPEN"));
+        assert issues.findById(issue.getId()).orElseThrow().getStatus() == IssueStatus.OPEN;
+    }
+
+    @Test
+    void citizenCannotAddFollowUpCommentToAnotherCitizensIssue() throws Exception {
+        UserAccount owner = createCitizen("follow-up-owner-private");
+        UserAccount other = createCitizen("follow-up-other-private");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issues.saveAndFlush(new CivicIssue("Private follow-up", "Owner-only report.", category, owner));
+        mockMvc.perform(post("/api/v1/issues/" + issue.getId() + "/comments")
+                        .with(jwt().jwt(token -> token.subject(other.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"I can see this issue\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void followUpCommentMustNotBeBlank() throws Exception {
+        UserAccount citizen = createCitizen("follow-up-empty");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issues.saveAndFlush(new CivicIssue("Empty follow-up", "A report awaiting review.", category, citizen));
+        mockMvc.perform(post("/api/v1/issues/" + issue.getId() + "/comments")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"   \"}"))
                 .andExpect(status().isBadRequest());
     }
 
