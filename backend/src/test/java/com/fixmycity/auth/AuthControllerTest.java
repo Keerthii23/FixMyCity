@@ -115,6 +115,18 @@ class AuthControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void registrationRejectsPasswordsShorterThanPolicy() throws Exception {
+        String payload = """
+                {"fullName":"Test Citizen","email":"short-password-%s@example.test","password":"short"}
+                """.formatted(UUID.randomUUID());
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.password").exists());
+    }
+
     private void register(String email) throws Exception {
         String payload = """
                 {"fullName":"Test Citizen","email":"%s","password":"Strong-Test-Password-123!"}
