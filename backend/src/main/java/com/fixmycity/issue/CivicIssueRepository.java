@@ -9,4 +9,6 @@ import java.util.Optional;
 public interface CivicIssueRepository extends JpaRepository<CivicIssue, Long>, JpaSpecificationExecutor<CivicIssue> {
     List<CivicIssue> findAllByReporterIdOrderByCreatedAtDesc(Long reporterId);
     Optional<CivicIssue> findByIdAndReporterId(Long issueId, Long reporterId);
+
+    long countByStatus(IssueStatus status);
 }
