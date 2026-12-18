@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { addIssueComment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback } from "./services/issueService";
+import { addIssueComment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback, updateIssueFeedback } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -13,7 +13,7 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), addIssueComment: vi.fn(), getIssueFeedbackStatus: vi.fn(), submitIssueFeedback: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), addIssueComment: vi.fn(), getIssueFeedbackStatus: vi.fn(), submitIssueFeedback: vi.fn(), updateIssueFeedback: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
 
 const issue = {
@@ -79,6 +79,31 @@ describe("citizen issue history page", () => {
     expect(await screen.findByText("You rated this resolution 5 out of 5.")).toBeInTheDocument();
     expect(screen.getByText("Great work.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit feedback" })).not.toBeInTheDocument();
+  });
+
+  it("lets a citizen edit previously submitted resolution feedback", async () => {
+    const resolvedIssue = { ...issue, status: "RESOLVED" };
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([resolvedIssue]));
+    vi.mocked(getIssueFeedbackStatus).mockResolvedValue({
+      submitted: true,
+      feedback: { id: 70, issueId: 12, rating: 3, comment: "Initial feedback.", createdAt: "2026-12-18T11:00:00Z" }
+    });
+    vi.mocked(updateIssueFeedback).mockResolvedValue({
+      id: 70, issueId: 12, rating: 5, comment: "Updated after the repair.", createdAt: "2026-12-18T11:00:00Z"
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.click(screen.getByRole("button", { name: "Rate this resolution" }));
+    await screen.findByText("Initial feedback.");
+    await user.click(screen.getByRole("button", { name: "Edit feedback" }));
+    await user.selectOptions(screen.getByLabelText("Your rating"), "5");
+    await user.clear(screen.getByLabelText("Comment (optional)"));
+    await user.type(screen.getByLabelText("Comment (optional)"), "Updated after the repair.");
+    await user.click(screen.getByRole("button", { name: "Save feedback changes" }));
+    expect(await screen.findByText("You rated this resolution 5 out of 5.")).toBeInTheDocument();
+    expect(screen.getByText("Updated after the repair.")).toBeInTheDocument();
+    expect(updateIssueFeedback).toHaveBeenCalledWith("citizen-token", 12, 5, "Updated after the repair.");
   });
 
   it("filters citizen reports by category and clears the category selection", async () => {
