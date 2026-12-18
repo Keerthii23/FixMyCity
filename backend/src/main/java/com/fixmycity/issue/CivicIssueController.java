@@ -36,10 +36,11 @@ public class CivicIssueController {
             @RequestParam(required = false) IssuePriority priority,
             @RequestParam(required = false) Instant createdFrom,
             @RequestParam(required = false) Instant createdTo,
+            @RequestParam(required = false) String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return service.searchMyIssues(jwt.getSubject(), status, categoryId, priority, createdFrom, createdTo, page, size);
+        return service.searchMyIssues(jwt.getSubject(), status, categoryId, priority, createdFrom, createdTo, query, page, size);
     }
 
     @GetMapping("/similar")

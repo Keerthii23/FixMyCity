@@ -51,6 +51,30 @@ class CitizenIssueSearchControllerTest {
     }
 
     @Test
+    void searchesIssueTitlesAndDescriptionsWithoutExposingOtherCitizensReports() throws Exception {
+        UserAccount citizen = createCitizen("keyword-owner");
+        UserAccount other = createCitizen("keyword-other");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue matchingTitle = issues.saveAndFlush(new CivicIssue("Unique pothole marker", "Road damage near the crossing.", category, citizen));
+        issues.saveAndFlush(new CivicIssue("Drainage report", "An unrelated blocked drain.", category, citizen));
+        issues.saveAndFlush(new CivicIssue("Unique pothole marker", "A different citizen report.", category, other));
+
+        mockMvc.perform(get("/api/v1/issues/mine/search").param("query", "UNIQUE POTHOLE")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(matchingTitle.getId()));
+    }
+
+    @Test
+    void rejectsCitizenSearchTextOutsideTheSupportedLength() throws Exception {
+        UserAccount citizen = createCitizen("keyword-invalid");
+        mockMvc.perform(get("/api/v1/issues/mine/search").param("query", "ab")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void filtersIssuesByStatusAndCategory() throws Exception {
         UserAccount citizen = createCitizen("filter-owner");
         IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);

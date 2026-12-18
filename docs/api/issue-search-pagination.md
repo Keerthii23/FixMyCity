@@ -16,3 +16,6 @@ The createdFrom timestamp must not be later than createdTo. Results are sorted b
 The citizen history category selector loads available categories from GET /api/v1/categories and sends the selected category ID as categoryId. Category filtering can be combined with status, priority, and submitted-date filters.
 
 The citizen history date controls convert calendar dates into ISO-8601 instants: the start date is sent at the beginning of the selected local day and the end date at its final millisecond. The UI prevents selecting an end date earlier than the start date and provides a clear-filters action.
+
+
+Optional `query` text searches issue titles and descriptions case-insensitively. Search text must contain 3–120 non-wildcard characters. The text condition is combined with the authenticated citizen ownership predicate and the optional status, category, priority, and creation-date filters before pagination.
