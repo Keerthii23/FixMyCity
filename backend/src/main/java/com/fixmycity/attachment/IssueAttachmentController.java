@@ -1,6 +1,7 @@
 package com.fixmycity.attachment;
 
 import com.fixmycity.attachment.dto.IssueAttachmentResponse;
+import com.fixmycity.attachment.dto.IssueAttachmentPageResponse;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -33,6 +34,14 @@ public class IssueAttachmentController {
     public List<IssueAttachmentResponse> getAttachments(@PathVariable Long issueId,
             @AuthenticationPrincipal Jwt jwt) {
         return attachmentService.getAttachments(issueId, jwt.getSubject());
+    }
+
+    @GetMapping("/page")
+    public IssueAttachmentPageResponse getAttachmentsPage(@PathVariable Long issueId,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return attachmentService.getAttachmentsPage(issueId, jwt.getSubject(), page, size);
     }
 
     @GetMapping("/{attachmentId}/content")
