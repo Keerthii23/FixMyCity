@@ -4,6 +4,7 @@ import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
 import org.junit.jupiter.api.Test;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -73,6 +74,50 @@ class AuditEventControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == " + createdEvent.getId() + ")]").isNotEmpty())
                 .andExpect(jsonPath("$.content[?(@.id == " + loginEvent.getId() + ")]").isEmpty());
+    }
+
+    @Test
+    void systemAdministratorCanCombineActorResourceAndTimeFilters() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        AuditEvent matching = auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.ISSUE_CREATED,
+                "CIVIC_ISSUE", 81L, "Matching issue event.", null));
+        AuditEvent differentActor = auditEvents.saveAndFlush(new AuditEvent(citizen, AuditAction.ISSUE_CREATED,
+                "CIVIC_ISSUE", 82L, "Different actor event.", null));
+        Instant from = Instant.now().minusSeconds(60);
+        Instant to = Instant.now().plusSeconds(60);
+
+        mockMvc.perform(get("/api/v1/admin/audit-events")
+                        .param("actorId", admin.getId().toString())
+                        .param("resourceType", " civic_issue ")
+                        .param("occurredFrom", from.toString())
+                        .param("occurredTo", to.toString())
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN")))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == " + matching.getId() + ")]").isNotEmpty())
+                .andExpect(jsonPath("$.content[?(@.id == " + differentActor.getId() + ")]").isEmpty());
+    }
+
+    @Test
+    void auditSearchRejectsAnInvertedTimeRange() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/audit-events")
+                        .param("occurredFrom", "2026-12-19T00:00:00Z")
+                        .param("occurredTo", "2026-12-18T00:00:00Z")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void auditSearchRejectsNonPositiveActorIds() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/audit-events?actorId=0")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
+                .andExpect(status().isBadRequest());
     }
 
     private UserAccount createUser(UserRole role) {
