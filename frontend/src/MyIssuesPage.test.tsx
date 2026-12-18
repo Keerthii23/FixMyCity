@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -85,8 +85,8 @@ describe("citizen issue history page", () => {
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "RESOLVED");
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter by priority" }), "HIGH");
-    await user.type(screen.getByRole("textbox", { name: "Filter submitted from" }), "2026-12-01");
-    await user.type(screen.getByRole("textbox", { name: "Filter submitted to" }), "2026-12-18");
+    fireEvent.change(screen.getByLabelText("Filter submitted from"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("Filter submitted to"), { target: { value: "2026-12-18" } });
 
     await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
       page: 0,
@@ -101,8 +101,7 @@ describe("citizen issue history page", () => {
     await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
       page: 0, size: 10
     }));
-    expect(screen.getByRole("textbox", { name: "Filter submitted from" })).toHaveValue("");
-    expect(screen.getByRole("textbox", { name: "Filter submitted to" })).toHaveValue("");
+    expect(screen.getByLabelText("Filter submitted from")).toHaveValue("");
+    expect(screen.getByLabelText("Filter submitted to")).toHaveValue("");
   });
-
 });
