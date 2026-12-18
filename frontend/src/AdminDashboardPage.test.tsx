@@ -1,0 +1,58 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import { getAdminDashboard } from "./services/adminDashboardService";
+
+const mocks = vi.hoisted(() => ({ getAdminDashboard: vi.fn() }));
+vi.mock("./context/AuthContext", () => ({
+  useAuth: () => ({
+    accessToken: "admin-token",
+    user: { id: 3, fullName: "Department Admin", email: "admin@example.test", role: "DEPARTMENT_ADMIN" },
+    updateUser: vi.fn(),
+    signOut: vi.fn(),
+    authenticate: vi.fn()
+  })
+}));
+vi.mock("./services/adminDashboardService", () => ({ getAdminDashboard: mocks.getAdminDashboard }));
+vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load dashboard." }));
+
+describe("admin dashboard page", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
+
+  it("renders department-scoped metrics returned by the API", async () => {
+    mocks.getAdminDashboard.mockResolvedValue({
+      totalIssues: 14,
+      totalAccounts: 6,
+      issuesByStatus: { OPEN: 3, IN_REVIEW: 2, ASSIGNED: 5, IN_PROGRESS: 3, RESOLVED: 1 },
+      scope: "DEPARTMENT",
+      departmentId: 9,
+      departmentName: "Public Works",
+      generatedAt: "2026-12-18T08:00:00Z"
+    });
+    render(<MemoryRouter><AdminDashboardPage /></MemoryRouter>);
+
+    expect(await screen.findByRole("heading", { name: "Civic issue dashboard" })).toBeInTheDocument();
+    expect(screen.getByText("Public Works")).toBeInTheDocument();
+    expect(screen.getByText("14")).toBeInTheDocument();
+    expect(screen.getByText("6")).toBeInTheDocument();
+    expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
+    expect(getAdminDashboard).toHaveBeenCalledWith("admin-token");
+  });
+
+  it("shows an explicit empty department scope when no department is assigned", async () => {
+    mocks.getAdminDashboard.mockResolvedValue({
+      totalIssues: 0,
+      totalAccounts: 0,
+      issuesByStatus: { OPEN: 0, ASSIGNED: 0 },
+      scope: "DEPARTMENT_UNASSIGNED",
+      departmentId: null,
+      departmentName: null,
+      generatedAt: "2026-12-18T08:00:00Z"
+    });
+    render(<MemoryRouter><AdminDashboardPage /></MemoryRouter>);
+    expect(await screen.findByText("No department is assigned to this account.")).toBeInTheDocument();
+    expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(2);
+  });
+});

@@ -8,6 +8,7 @@ import ProfilePage from "./pages/ProfilePage";
 import NotificationsPage from "./pages/NotificationsPage";
 import EmployeeIssuesPage from "./pages/EmployeeIssuesPage";
 import DepartmentIssuesPage from "./pages/DepartmentIssuesPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
 
 function LandingPage() {
   return (
@@ -43,6 +44,7 @@ function App() {
       <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/employee/issues" element={<EmployeeIssuesPage />} />
       <Route path="/department/issues" element={<DepartmentIssuesPage />} />
+      <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
       <Route path="/issues/new" element={<ReportIssuePage />} />
       <Route path="/issues/mine" element={<MyIssuesPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
