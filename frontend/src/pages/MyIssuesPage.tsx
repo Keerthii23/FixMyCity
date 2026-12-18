@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { getIssueCategories, getMyIssueStatusHistory, searchMyIssues, type CreatedIssue, type IssueCategory, type IssueStatusHistoryEntry } from "../services/issueService";
+import { downloadIssueAttachment, getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 
@@ -25,6 +25,10 @@ function MyIssuesPage() {
   const [historyByIssue, setHistoryByIssue] = useState<Record<number, IssueStatusHistoryEntry[]>>({});
   const [historyLoadingId, setHistoryLoadingId] = useState<number | null>(null);
   const [historyErrors, setHistoryErrors] = useState<Record<number, string>>({});
+  const [expandedAttachmentId, setExpandedAttachmentId] = useState<number | null>(null);
+  const [attachmentsByIssue, setAttachmentsByIssue] = useState<Record<number, IssueAttachment[]>>({});
+  const [attachmentLoadingId, setAttachmentLoadingId] = useState<number | null>(null);
+  const [attachmentErrors, setAttachmentErrors] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -101,6 +105,36 @@ function MyIssuesPage() {
       setHistoryErrors((current) => ({ ...current, [issueId]: "Unable to load status history. Please try again." }));
     } finally {
       setHistoryLoadingId((current) => current === issueId ? null : current);
+    }
+  }
+
+  async function toggleIssueAttachments(issueId: number) {
+    if (expandedAttachmentId === issueId) { setExpandedAttachmentId(null); return; }
+    setExpandedAttachmentId(issueId);
+    if (attachmentsByIssue[issueId] || attachmentLoadingId === issueId) return;
+    setAttachmentLoadingId(issueId);
+    setAttachmentErrors((current) => ({ ...current, [issueId]: "" }));
+    try {
+      const attachments = await getIssueAttachments(accessToken!, issueId);
+      setAttachmentsByIssue((current) => ({ ...current, [issueId]: attachments }));
+    } catch {
+      setAttachmentErrors((current) => ({ ...current, [issueId]: "Unable to load evidence files. Please try again." }));
+    } finally {
+      setAttachmentLoadingId((current) => current === issueId ? null : current);
+    }
+  }
+
+  async function handleDownloadAttachment(issueId: number, attachment: IssueAttachment) {
+    try {
+      const content = await downloadIssueAttachment(accessToken!, issueId, attachment.id);
+      const url = URL.createObjectURL(content);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = attachment.originalFileName;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setAttachmentErrors((current) => ({ ...current, [issueId]: "Unable to download this evidence file." }));
     }
   }
 
@@ -198,6 +232,20 @@ function MyIssuesPage() {
                 <p className="issue-description">{issue.description}</p>
                 <p className="issue-date">Submitted {new Date(issue.createdAt).toLocaleDateString()}</p>
                 <button className="secondary-link" type="button" aria-expanded={expandedIssueId === issue.id} aria-controls={"issue-history-" + issue.id} onClick={() => void toggleIssueHistory(issue.id)}>{expandedIssueId === issue.id ? "Hide status history" : "View status history"}</button>
+                <button className="secondary-link" type="button" aria-expanded={expandedAttachmentId === issue.id}
+                  aria-controls={"issue-attachments-" + issue.id} onClick={() => void toggleIssueAttachments(issue.id)}>
+                  {expandedAttachmentId === issue.id ? "Hide evidence" : "View evidence"}
+                </button>
+                {expandedAttachmentId === issue.id && <section id={"issue-attachments-" + issue.id} aria-label={"Evidence files for " + issue.title}>
+                  {attachmentLoadingId === issue.id && <p role="status">Loading evidence files…</p>}
+                  {attachmentErrors[issue.id] && <p role="alert">{attachmentErrors[issue.id]}</p>}
+                  {attachmentsByIssue[issue.id]?.length === 0 && <p>No evidence files have been uploaded for this report.</p>}
+                  {!!attachmentsByIssue[issue.id]?.length && <ul className="issue-history-list">{attachmentsByIssue[issue.id].map((attachment) => <li key={attachment.id}>
+                    <strong>{attachment.originalFileName}</strong>
+                    <p>{(attachment.fileSize / 1024).toFixed(1)} KB · {new Date(attachment.createdAt).toLocaleString()}</p>
+                    <button className="secondary-link" type="button" onClick={() => void handleDownloadAttachment(issue.id, attachment)}>Download evidence</button>
+                  </li>)}</ul>}
+                </section>}
                 {expandedIssueId === issue.id && <section id={"issue-history-" + issue.id} aria-label={"Status history for " + issue.title}>
                   {historyLoadingId === issue.id && <p role="status">Loading status history…</p>}
                   {historyErrors[issue.id] && <p role="alert">{historyErrors[issue.id]}</p>}
