@@ -108,6 +108,69 @@ class CitizenIssueHistoryControllerTest {
 
     @Autowired private IssueStatusHistoryRepository historyRepository;
 
+    @Test
+    void citizenCanReadAChronologicalPaginatedTimeline() throws Exception {
+        UserAccount citizen = createCitizen("timeline-page");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("Paginated timeline", "Several status changes.", category, citizen));
+        historyRepository.saveAndFlush(new IssueStatusHistory(issue, citizen, IssueStatus.OPEN,
+                IssueStatus.IN_REVIEW, "First event"));
+        historyRepository.saveAndFlush(new IssueStatusHistory(issue, citizen, IssueStatus.IN_REVIEW,
+                IssueStatus.ASSIGNED, "Second event"));
+        historyRepository.saveAndFlush(new IssueStatusHistory(issue, citizen, IssueStatus.ASSIGNED,
+                IssueStatus.IN_PROGRESS, "Third event"));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history/page?page=0&size=2", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].comment").value("First event"))
+                .andExpect(jsonPath("$.items[1].comment").value("Second event"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(false));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history/page?page=1&size=2", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].comment").value("Third event"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    void paginatedTimelineRejectsInvalidPageAndSize() throws Exception {
+        UserAccount citizen = createCitizen("timeline-page-validation");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("Timeline validation", "Check pagination bounds.", category, citizen));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history/page?page=-1", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history/page?size=101", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void citizenCannotReadAnotherUsersPaginatedTimeline() throws Exception {
+        UserAccount owner = createCitizen("timeline-page-owner");
+        UserAccount other = createCitizen("timeline-page-other");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("Private paginated timeline", "Belongs to another citizen.", category, owner));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history/page", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(other.getEmail()))))
+                .andExpect(status().isNotFound());
+    }
+
     private UserAccount createCitizen(String prefix) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
         return userRepository.saveAndFlush(new UserAccount(
