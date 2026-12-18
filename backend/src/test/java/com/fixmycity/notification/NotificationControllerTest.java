@@ -160,6 +160,42 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
     }
 
+    @Test
+    void markAllReadUpdatesOnlyTheAuthenticatedUsersUnreadNotifications() throws Exception {
+        UserAccount owner = createUser("notify-bulk-owner", UserRole.CITIZEN);
+        UserAccount other = createUser("notify-bulk-other", UserRole.CITIZEN);
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL,
+                "Owner unread one", "First unread notification."));
+        Notification alreadyRead = notifications.saveAndFlush(new Notification(owner, null,
+                NotificationType.GENERAL, "Owner already read", "This item must remain unchanged."));
+        alreadyRead.markRead();
+        notifications.saveAndFlush(alreadyRead);
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL,
+                "Owner unread two", "Second unread notification."));
+        notifications.saveAndFlush(new Notification(other, null, NotificationType.GENERAL,
+                "Other unread", "Another user's notification."));
+
+        mockMvc.perform(post("/api/v1/notifications/read-all")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.updatedCount").value(2));
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(0));
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .with(jwt().jwt(t -> t.subject(other.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        mockMvc.perform(post("/api/v1/notifications/read-all")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.updatedCount").value(0));
+    }
+
     private UserAccount createUser(String prefix, UserRole role) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
         return users.saveAndFlush(new UserAccount("Notification User", email,
