@@ -6,6 +6,7 @@ import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
 import org.junit.jupiter.api.Test;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,6 +58,43 @@ class CitizenIssueHistoryControllerTest {
                         .with(jwt().jwt(token -> token.subject(other.getEmail()))))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void citizenCanReadChronologicalStatusHistoryForTheirIssue() throws Exception {
+        UserAccount citizen = createCitizen("timeline");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("Timeline issue", "Issue with a status update.", category, citizen));
+        issue.changeStatus(IssueStatus.IN_REVIEW);
+        issueRepository.saveAndFlush(issue);
+        IssueStatusHistory history = new IssueStatusHistory(issue, citizen, IssueStatus.OPEN,
+                IssueStatus.IN_REVIEW, "Initial review started");
+        historyRepository.saveAndFlush(history);
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].previousStatus").value("OPEN"))
+                .andExpect(jsonPath("$[0].newStatus").value("IN_REVIEW"))
+                .andExpect(jsonPath("$[0].comment").value("Initial review started"))
+                .andExpect(jsonPath("$[0].changedByName").value(citizen.getFullName()));
+    }
+
+    @Test
+    void citizenCannotReadAnotherUsersIssueStatusHistory() throws Exception {
+        UserAccount owner = createCitizen("timeline-owner");
+        UserAccount other = createCitizen("timeline-other");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("Private timeline", "Private status history.", category, owner));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(other.getEmail()))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Autowired private IssueStatusHistoryRepository historyRepository;
 
     private UserAccount createCitizen(String prefix) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";

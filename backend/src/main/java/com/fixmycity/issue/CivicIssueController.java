@@ -3,6 +3,7 @@ package com.fixmycity.issue;
 import com.fixmycity.issue.dto.CreateIssueRequest;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
+import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,12 @@ public class CivicIssueController {
     @GetMapping("/{issueId}")
     public IssueResponse getMyIssue(@AuthenticationPrincipal Jwt jwt, @PathVariable Long issueId) {
         return service.getMyIssue(jwt.getSubject(), issueId);
+    }
+
+    @GetMapping("/{issueId}/history")
+    public List<IssueStatusHistoryResponse> getMyIssueHistory(@AuthenticationPrincipal Jwt jwt,
+                                                               @PathVariable Long issueId) {
+        return service.getMyIssueStatusHistory(jwt.getSubject(), issueId);
     }
 
     @PatchMapping("/{issueId}/status")

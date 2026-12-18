@@ -10,6 +10,7 @@ import com.fixmycity.issue.dto.IssueLocationRequest;
 import com.fixmycity.issue.dto.IssueLocationResponse;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
+import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import com.fixmycity.notification.NotificationService;
 import com.fixmycity.user.UserAccount;
@@ -79,6 +80,18 @@ public class CivicIssueService {
         CivicIssue issue = civicIssueRepository.findByIdAndReporterId(id, reporter.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
         return toResponse(issue);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IssueStatusHistoryResponse> getMyIssueStatusHistory(String email, Long issueId) {
+        UserAccount reporter = findEnabledUser(email);
+        CivicIssue issue = civicIssueRepository.findByIdAndReporterId(issueId, reporter.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        return historyRepository.findAllByIssue_IdOrderByChangedAtAscIdAsc(issue.getId()).stream()
+                .map(history -> new IssueStatusHistoryResponse(history.getId(), history.getPreviousStatus(),
+                        history.getNewStatus(), history.getComment(), history.getChangedBy().getFullName(),
+                        history.getChangedAt()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
