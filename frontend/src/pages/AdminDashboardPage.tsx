@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { getAdminCategoryBreakdown, getAdminDashboard, type AdminDashboardOverview, type CategoryIssueCount } from "../services/adminDashboardService";
+import { buildAdminDashboardCsv, getAdminCategoryBreakdown, getAdminDashboard, type AdminDashboardOverview, type CategoryIssueCount } from "../services/adminDashboardService";
 
 function AdminDashboardPage() {
   const { user, accessToken } = useAuth();
@@ -24,6 +24,18 @@ function AdminDashboardPage() {
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   if (user.role !== "SYSTEM_ADMIN" && user.role !== "DEPARTMENT_ADMIN") {
     return <Navigate to="/dashboard" replace />;
+  }
+
+  function handleDownloadReport() {
+    if (!overview) return;
+    const csv = buildAdminDashboardCsv(overview, categoryBreakdown);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `fixmycity-dashboard-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -49,6 +61,7 @@ function AdminDashboardPage() {
                 <h2>{overview.totalAccounts}</h2>
               </article>
             </div>
+            <button className="secondary-link" type="button" onClick={handleDownloadReport}>Download CSV report</button>
             <h2 className="section-title">Issues by category</h2>
             {categoryBreakdown.length === 0 ? <p className="auth-copy">No categorized issues are available in this scope.</p> : (
               <ul className="issue-list">

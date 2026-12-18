@@ -17,6 +17,30 @@ const apiClient = axios.create({
   timeout: 10000
 });
 
+function csvCell(value: string | number): string {
+  return `"${String(value).replaceAll('"', '""')}"`;
+}
+
+export function buildAdminDashboardCsv(overview: AdminDashboardOverview, categories: CategoryIssueCount[]): string {
+  const rows: Array<Array<string | number>> = [
+    ["FixMyCity dashboard report"],
+    ["Scope", overview.scope],
+    ["Department", overview.departmentName ?? ""],
+    ["Generated at", overview.generatedAt],
+    [],
+    ["Summary", "Count"],
+    ["Total issues", overview.totalIssues],
+    ["Total accounts", overview.totalAccounts],
+    [],
+    ["Issues by status", "Count"],
+    ...Object.entries(overview.issuesByStatus),
+    [],
+    ["Issues by category", "Count"],
+    ...categories.map((category) => [category.categoryName, category.issueCount])
+  ];
+  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
 export async function getAdminCategoryBreakdown(token: string): Promise<CategoryIssueCount[]> {
   const response = await apiClient.get<CategoryIssueCount[]>("/api/v1/admin/dashboard/category-breakdown", {
     headers: { Authorization: `Bearer ${token}` }
