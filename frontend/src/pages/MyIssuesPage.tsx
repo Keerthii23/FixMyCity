@@ -23,6 +23,14 @@ function MyIssuesPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+    getIssueCategories()
+      .then((result) => { if (active) setCategories(result); })
+      .catch(() => { if (active) setCategoryLoadError("Issue categories are currently unavailable."); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (!accessToken) return;
     let active = true;
     setLoading(true);
@@ -31,7 +39,8 @@ function MyIssuesPage() {
       page,
       size: PAGE_SIZE,
       ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
-      ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {}),\n      ...(categoryFilter !== "ALL" ? { categoryId: Number(categoryFilter) } : {}),
+      ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {}),
+      ...(categoryFilter !== "ALL" ? { categoryId: Number(categoryFilter) } : {}),
       ...(createdFrom ? { createdFrom: new Date(`${createdFrom}T00:00:00`).toISOString() } : {}),
       ...(createdTo ? { createdTo: new Date(`${createdTo}T23:59:59.999`).toISOString() } : {})
     })
