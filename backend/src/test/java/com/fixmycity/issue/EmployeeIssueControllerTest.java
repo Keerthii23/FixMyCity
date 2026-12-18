@@ -216,7 +216,6 @@ class EmployeeIssueControllerTest {
         Department department = createDepartment();
         UserAccount employee = createEmployee(department);
         
-        UserAccount employee = employee;
         UserAccount citizen = createUser(UserRole.CITIZEN);
         IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
         CivicIssue older = new CivicIssue("Older queue report", "Submitted earlier.", category, citizen);
