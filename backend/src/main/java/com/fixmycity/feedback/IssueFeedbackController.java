@@ -2,6 +2,7 @@ package com.fixmycity.feedback;
 
 import com.fixmycity.feedback.dto.CreateFeedbackRequest;
 import com.fixmycity.feedback.dto.FeedbackResponse;
+import com.fixmycity.feedback.dto.FeedbackStatusResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +16,11 @@ public class IssueFeedbackController {
 
     public IssueFeedbackController(IssueFeedbackService feedbackService) {
         this.feedbackService = feedbackService;
+    }
+
+    @GetMapping
+    public FeedbackStatusResponse getFeedbackStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable Long issueId) {
+        return feedbackService.getFeedbackStatus(jwt.getSubject(), issueId);
     }
 
     @PostMapping
