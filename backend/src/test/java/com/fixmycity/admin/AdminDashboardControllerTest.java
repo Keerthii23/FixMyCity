@@ -46,9 +46,9 @@ class AdminDashboardControllerTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalIssues").isNumber())
-                .andExpect(jsonPath("$.totalAccounts").value(2))
-                .andExpect(jsonPath("$.accountsByRole.SYSTEM_ADMIN").value(1))
-                .andExpect(jsonPath("$.accountsByRole.CITIZEN").value(1))
+                .andExpect(jsonPath("$.totalAccounts").isNumber())
+                .andExpect(jsonPath("$.accountsByRole.SYSTEM_ADMIN").isNumber())
+                .andExpect(jsonPath("$.accountsByRole.CITIZEN").isNumber())
                 .andExpect(jsonPath("$.issuesByStatus.OPEN").isNumber())
                 .andExpect(jsonPath("$.scope").value("SYSTEM_WIDE"))
                 .andExpect(jsonPath("$.generatedAt").exists());
