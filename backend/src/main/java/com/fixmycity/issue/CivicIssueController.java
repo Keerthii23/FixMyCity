@@ -4,6 +4,7 @@ import com.fixmycity.issue.dto.CreateIssueRequest;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import com.fixmycity.issue.dto.IssueStatusHistoryPageResponse;
 import com.fixmycity.issue.dto.IssueCommentRequest;
 import com.fixmycity.issue.dto.SimilarIssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
@@ -67,6 +68,14 @@ public class CivicIssueController {
     public List<IssueStatusHistoryResponse> getMyIssueHistory(@AuthenticationPrincipal Jwt jwt,
                                                                @PathVariable Long issueId) {
         return service.getMyIssueStatusHistory(jwt.getSubject(), issueId);
+    }
+
+    @GetMapping("/{issueId}/history/page")
+    public IssueStatusHistoryPageResponse getMyIssueHistoryPage(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long issueId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return service.getMyIssueStatusHistoryPage(jwt.getSubject(), issueId, page, size);
     }
 
     @PatchMapping("/{issueId}/status")
