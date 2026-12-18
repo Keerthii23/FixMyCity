@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -40,6 +41,18 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("Issue was not found."))
                 .andExpect(jsonPath("$.path").value("/test/missing"))
                 .andExpect(jsonPath("$.validationErrors").isEmpty());
+    }
+
+    @Test
+    void includesRequestCorrelationIdInErrorPayload() throws Exception {
+        MDC.put("requestId", "support-case-123");
+        try {
+            mockMvc.perform(get("/test/missing"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.requestId").value("support-case-123"));
+        } finally {
+            MDC.remove("requestId");
+        }
     }
 
     @Test
