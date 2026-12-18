@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
     List<Notification> findAllByRecipientIdOrderByCreatedAtDesc(Long recipientId);
@@ -26,9 +27,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countByRecipientIdAndReadAtIsNull(Long recipientId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Notification notification set notification.readAt = CURRENT_TIMESTAMP " +
+    @Query("update Notification notification set notification.readAt = :readAt " +
             "where notification.recipient.id = :recipientId and notification.readAt is null")
-    int markAllUnreadAsRead(@Param("recipientId") Long recipientId);
+    int markAllUnreadAsRead(@Param("recipientId") Long recipientId, @Param("readAt") Instant readAt);
 
     Optional<Notification> findByIdAndRecipientId(Long id, Long recipientId);
 }
