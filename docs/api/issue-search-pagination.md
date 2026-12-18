@@ -12,3 +12,5 @@ Supported query parameters:
 - createdTo: optional inclusive ISO-8601 timestamp upper bound.
 
 The createdFrom timestamp must not be later than createdTo. Results are sorted newest first. Filters are combined with AND semantics and always remain scoped to the authenticated reporter, so no filter combination can expose another citizen's issues. The response includes items, page, size, total element count, total page count, and first/last flags.
+
+The citizen history date controls convert calendar dates into ISO-8601 instants: the start date is sent at the beginning of the selected local day and the end date at its final millisecond. The UI prevents selecting an end date earlier than the start date and provides a clear-filters action.
