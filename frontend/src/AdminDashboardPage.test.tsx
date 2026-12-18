@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
+import { buildAdminDashboardCsv } from "./services/adminDashboardService";
 import { getAdminDashboard } from "./services/adminDashboardService";
 
 const mocks = vi.hoisted(() => ({ getAdminDashboard: vi.fn(), getAdminCategoryBreakdown: vi.fn() }));
@@ -14,12 +15,25 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/adminDashboardService", () => ({ getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown }));
+vi.mock("./services/adminDashboardService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./services/adminDashboardService")>();
+  return { ...actual, getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown };
+});
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load dashboard." }));
 
 describe("admin dashboard page", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
+
+  it("exports dashboard metrics as correctly escaped CSV", () => {
+    const csv = buildAdminDashboardCsv({
+      totalIssues: 3, totalAccounts: 2, issuesByStatus: { OPEN: 2, RESOLVED: 1 },
+      scope: "DEPARTMENT", departmentId: 9, departmentName: "Public Works, North", generatedAt: "2026-12-18T08:00:00Z"
+    }, [{ categoryName: 'Roads "North"', issueCount: 3 }]);
+    expect(csv).toContain('"Department","Public Works, North"');
+    expect(csv).toContain('"Roads ""North""","3"');
+    expect(csv).toContain('"Total issues","3"');
+  });
 
   it("renders department-scoped metrics returned by the API", async () => {
     mocks.getAdminCategoryBreakdown.mockResolvedValue([{ categoryName: "Street Lighting", issueCount: 8 }]);
