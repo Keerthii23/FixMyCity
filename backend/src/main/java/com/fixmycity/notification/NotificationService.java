@@ -4,6 +4,7 @@ import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.CivicIssue;
 import com.fixmycity.issue.IssueStatus;
 import com.fixmycity.notification.dto.NotificationReadAllResponse;
+import com.fixmycity.notification.dto.NotificationUnreadBreakdownResponse;
 import com.fixmycity.notification.dto.NotificationResponse;
 import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
@@ -14,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.EnumMap;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -43,6 +46,17 @@ public class NotificationService {
     public long getUnreadCount(String email) {
         UserAccount recipient = findEnabledRecipient(email);
         return notificationRepository.countByRecipientIdAndReadAtIsNull(recipient.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationUnreadBreakdownResponse getUnreadBreakdown(String email) {
+        UserAccount recipient = findEnabledRecipient(email);
+        Map<NotificationType, Long> counts = new EnumMap<>(NotificationType.class);
+        for (NotificationType type : NotificationType.values()) counts.put(type, 0L);
+        for (Object[] row : notificationRepository.countUnreadByTypeForRecipient(recipient.getId())) {
+            counts.put((NotificationType) row[0], (Long) row[1]);
+        }
+        return new NotificationUnreadBreakdownResponse(counts);
     }
 
     @Transactional(readOnly = true)

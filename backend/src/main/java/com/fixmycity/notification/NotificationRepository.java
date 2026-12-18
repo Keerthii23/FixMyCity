@@ -26,6 +26,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByRecipientIdAndReadAtIsNull(Long recipientId);
 
+    @Query("select notification.type, count(notification) from Notification notification where notification.recipient.id = :recipientId and notification.readAt is null group by notification.type")
+    List<Object[]> countUnreadByTypeForRecipient(@Param("recipientId") Long recipientId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Notification notification set notification.readAt = :readAt " +
             "where notification.recipient.id = :recipientId and notification.readAt is null")

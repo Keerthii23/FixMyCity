@@ -196,6 +196,28 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.updatedCount").value(0));
     }
 
+    @Test
+    void unreadBreakdownIsGroupedByTypeAndScopedToAuthenticatedRecipient() throws Exception {
+        UserAccount owner = createUser("notify-breakdown-owner", UserRole.CITIZEN);
+        UserAccount other = createUser("notify-breakdown-other", UserRole.CITIZEN);
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL,
+                "General unread", "General item awaiting attention."));
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.ISSUE_STATUS_CHANGED,
+                "Issue unread", "Issue status needs attention."));
+        Notification read = notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL,
+                "General read", "Already handled."));
+        read.markRead();
+        notifications.saveAndFlush(read);
+        notifications.saveAndFlush(new Notification(other, null, NotificationType.GENERAL,
+                "Other unread", "Must not be counted for this user."));
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count/by-type")
+                        .with(jwt().jwt(token -> token.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadByType.GENERAL").value(1))
+                .andExpect(jsonPath("$.unreadByType.ISSUE_STATUS_CHANGED").value(1));
+    }
+
     private UserAccount createUser(String prefix, UserRole role) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
         return users.saveAndFlush(new UserAccount("Notification User", email,
