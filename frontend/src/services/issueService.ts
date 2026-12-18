@@ -88,6 +88,7 @@ export async function uploadIssueAttachment(
 export interface CitizenIssueFilters {
   status?: string;
   priority?: string;
+  categoryId?: number;
   createdFrom?: string;
   createdTo?: string;
   page?: number;
@@ -105,6 +106,7 @@ export async function searchMyIssues(
       size: filters.size ?? 10,
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.priority ? { priority: filters.priority } : {}),
+      ...(filters.categoryId !== undefined ? { categoryId: filters.categoryId } : {}),
       ...(filters.createdFrom ? { createdFrom: filters.createdFrom } : {}),
       ...(filters.createdTo ? { createdTo: filters.createdTo } : {})
     }

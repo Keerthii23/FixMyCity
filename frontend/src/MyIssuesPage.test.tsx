@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { searchMyIssues } from "./services/issueService";
+import { getIssueCategories, searchMyIssues } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -13,7 +13,7 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
 
 const issue = {
@@ -27,7 +27,33 @@ function issuePage(items: typeof issue[], page = 0, totalPages = 1) {
 }
 
 describe("citizen issue history page", () => {
+  beforeEach(() => {
+    vi.mocked(getIssueCategories).mockResolvedValue([
+      { id: 4, name: "Drainage and Sewage", slug: "drainage", description: "Drainage issues" }
+    ]);
+  });
+
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  it("filters citizen reports by category and clears the category selection", async () => {
+    vi.mocked(getIssueCategories).mockResolvedValue([
+      { id: 4, name: "Drainage and Sewage", slug: "drainage", description: "Drainage issues" },
+      { id: 5, name: "Road Damage", slug: "roads", description: "Road issues" }
+    ]);
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Filter by category" }), "4");
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10, categoryId: 4
+    }));
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10
+    }));
+    expect(screen.getByRole("combobox", { name: "Filter by category" })).toHaveValue("ALL");
+  });
 
   it("renders the citizen's issues and their current statuses", async () => {
     vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
