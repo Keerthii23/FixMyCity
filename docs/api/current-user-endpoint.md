@@ -1,18 +1,13 @@
-# Current user endpoint
+# Current User Profile
 
-## GET /api/v1/users/me
+GET /api/v1/users/me returns the authenticated account's safe profile fields.
 
-Returns the profile summary for the account represented by the validated JWT subject.
+PATCH /api/v1/users/me updates the display name of the authenticated account.
 
-### Authentication
+Request:
 
-Requires a valid bearer access token. The API reads the account email from the token subject; clients cannot select another user's identifier.
+    {
+      "fullName": "Updated Display Name"
+    }
 
-### Response
-
-The response contains the account ID, full name, email, role, and creation timestamp. Password hashes and other authentication secrets are never serialized.
-
-### Failure behavior
-
-- `401 Unauthorized`: no valid bearer token is supplied.
-- `404 Not Found`: the account no longer exists or has been disabled.
+The name must contain 2 to 100 non-whitespace characters. The service derives the account from the JWT subject; callers cannot choose a user ID or change their email, role, password, enabled state, or department through this endpoint. Successful updates are recorded in the append-only audit trail as PROFILE_UPDATED.

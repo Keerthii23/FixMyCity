@@ -35,6 +35,7 @@ public class UserAccount {
     @PrePersist void onCreate() { Instant now = Instant.now(); createdAt = now; updatedAt = now; }
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void assignDepartment(Department department) { this.department = department; }
+    public void updateFullName(String fullName) { this.fullName = fullName; }
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }
