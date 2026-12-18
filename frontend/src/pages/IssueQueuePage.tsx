@@ -53,7 +53,7 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
     let active = true;
     setLoading(true);
     setError("");
-    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined, categoryFilter === "ALL" ? undefined : Number(categoryFilter), sortOrder === "OLDEST")
+    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined, categoryFilter === "ALL" ? undefined : Number(categoryFilter), sortOrder === "OLDEST" ? true : undefined)
       .then((response) => { if (active) setResult(response); })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
