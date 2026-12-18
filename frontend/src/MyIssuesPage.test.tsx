@@ -19,7 +19,8 @@ vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unab
 const issue = {
   id: 12, title: "Blocked public drain", description: "The drain is blocked after heavy rain.",
   categoryId: 4, categoryName: "Drainage and Sewage", reporterId: 7, status: "IN_REVIEW",
-  priority: "MEDIUM", createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z"
+  priority: "MEDIUM", createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z",
+  slaDueAt: "2026-12-21T00:00:00Z", slaBreached: false
 };
 
 function issuePage(items: typeof issue[], page = 0, totalPages = 1) {
@@ -131,6 +132,7 @@ describe("citizen issue history page", () => {
     expect(addIssueComment).toHaveBeenCalledWith("citizen-token", 12, "The drain is still blocked.");
     expect(screen.getByText("Your follow-up was added to the issue history.")).toBeInTheDocument();
     expect(screen.getByText("IN REVIEW")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Resolution target" })).toBeInTheDocument();
   });
 
   it("loads and displays a status timeline", async () => {

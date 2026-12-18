@@ -31,7 +31,9 @@ const assignedIssue = {
   status: "ASSIGNED",
   priority: "HIGH",
   createdAt: "2026-12-18T00:00:00Z",
-  updatedAt: "2026-12-18T00:00:00Z"
+  updatedAt: "2026-12-18T00:00:00Z",
+  slaDueAt: "2026-12-19T00:00:00Z",
+  slaBreached: true
 };
 
 describe("employee assigned issues page", () => {
@@ -53,6 +55,7 @@ describe("employee assigned issues page", () => {
     expect(await screen.findByRole("heading", { name: "Damaged street light" })).toBeInTheDocument();
     expect(screen.getByText(/Department: Electrical/)).toBeInTheDocument();
     expect(screen.getByText("ASSIGNED")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "SLA breached" })).toBeInTheDocument();
     expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10, undefined, undefined, undefined);
   });
 

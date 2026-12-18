@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import IssueSlaIndicator from "../components/IssueSlaIndicator";
 import { getApiErrorMessage } from "../services/authService";
 import { getAssignedIssueStatusHistory, getIssueAttachments, updateIssueStatus, uploadIssueAttachment, type CreatedIssue, type IssueAttachment, type IssuePage, type IssueStatusHistoryEntry } from "../services/issueService";
 
@@ -179,6 +180,7 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
                   <p className="issue-date">Department: {issue.assignedDepartmentName ?? "Not available"}</p>
                   <p className="issue-date">Assigned employee: {issue.assignedEmployeeName ?? "Not available"}</p>
                   <p className="issue-date">Reported {new Date(issue.createdAt).toLocaleDateString()}</p>
+                  <IssueSlaIndicator issue={issue} />
                   {role === "EMPLOYEE" && (
                     <>
                       <button className="secondary-link" type="button" aria-expanded={expandedEvidenceId === issue.id}
