@@ -58,6 +58,20 @@ public class IssueFeedbackService {
         return toResponse(feedback);
     }
 
+    public FeedbackResponse updateFeedback(String email, Long issueId, CreateFeedbackRequest request) {
+        UserAccount citizen = userRepository.findByEmailIgnoreCase(email).filter(UserAccount::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("The authenticated user account was not found."));
+        CivicIssue issue = issueRepository.findByIdAndReporterId(issueId, citizen.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        if (issue.getStatus() != IssueStatus.RESOLVED) {
+            throw new FeedbackNotAllowedException("Feedback can be updated only while the issue remains resolved.");
+        }
+        IssueFeedback feedback = feedbackRepository.findByIssueIdAndCitizenId(issueId, citizen.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Feedback for this issue was not found."));
+        feedback.update(request.rating(), request.comment());
+        return toResponse(feedbackRepository.saveAndFlush(feedback));
+    }
+
     private FeedbackResponse toResponse(IssueFeedback feedback) {
         return new FeedbackResponse(feedback.getId(), feedback.getIssue().getId(),
                 feedback.getRating(), feedback.getComment(), feedback.getCreatedAt());
