@@ -28,6 +28,10 @@ public class GlobalExceptionHandler {
  @ExceptionHandler(IllegalArgumentException.class) public ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException e,HttpServletRequest r){return buildResponse(HttpStatus.BAD_REQUEST,e.getMessage(),r,Map.of());}
  @ExceptionHandler(ResourceNotFoundException.class) public ResponseEntity<ApiError> handleResourceNotFound(ResourceNotFoundException e,HttpServletRequest r){return buildResponse(HttpStatus.NOT_FOUND,e.getMessage(),r,Map.of());}
  @ExceptionHandler(NoResourceFoundException.class) public ResponseEntity<ApiError> handleNoResourceFound(NoResourceFoundException e,HttpServletRequest r){return buildResponse(HttpStatus.NOT_FOUND,"The requested resource was not found.",r,Map.of());}
+ @ExceptionHandler(AccessDeniedException.class)
+ public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException e,HttpServletRequest r){
+  return buildResponse(HttpStatus.FORBIDDEN,"You do not have permission to perform this action.",r,Map.of());
+ }
  @ExceptionHandler(InvalidStatusTransitionException.class) public ResponseEntity<ApiError> handleInvalidStatusTransition(InvalidStatusTransitionException e,HttpServletRequest r){return buildResponse(HttpStatus.CONFLICT,e.getMessage(),r,Map.of());}
  @ExceptionHandler(DuplicateResourceException.class) public ResponseEntity<ApiError> handleDuplicateResource(DuplicateResourceException e,HttpServletRequest r){return buildResponse(HttpStatus.CONFLICT,e.getMessage(),r,Map.of());}
  @ExceptionHandler(MethodArgumentNotValidException.class) public ResponseEntity<ApiError> handleMethodArgumentNotValid(MethodArgumentNotValidException e,HttpServletRequest r){
