@@ -127,6 +127,22 @@ public class CivicIssueService {
     }
 
 
+
+    @Transactional(readOnly = true)
+    public IssuePageResponse getAssignedIssues(String email, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
+        if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
+        UserAccount employee = findEnabledUser(email);
+        if (employee.getRole() != UserRole.EMPLOYEE) {
+            throw new AccessDeniedException("Only employees can view their assigned issue queue.");
+        }
+        Page<CivicIssue> result = civicIssueRepository.findAllByAssignedEmployee_IdOrderByCreatedAtDesc(
+                employee.getId(), PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
+                result.isFirst(), result.isLast());
+    }
+
     public IssueResponse assignIssue(Long issueId, Long employeeId, String actorEmail) {
         UserAccount actor = findEnabledUser(actorEmail);
         if (actor.getRole() != UserRole.SYSTEM_ADMIN) {
