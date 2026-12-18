@@ -7,6 +7,8 @@ export interface AuthUser {
   role: "CITIZEN" | "EMPLOYEE" | "DEPARTMENT_ADMIN" | "SYSTEM_ADMIN";
 }
 
+export interface CurrentUserProfile extends AuthUser { createdAt: string; }
+
 export interface AuthResponse {
   accessToken: string;
   tokenType: "Bearer";
@@ -38,6 +40,13 @@ export async function register(payload: RegisterPayload): Promise<AuthResponse> 
 
 export async function login(payload: LoginPayload): Promise<AuthResponse> {
   const response = await apiClient.post<AuthResponse>("/api/v1/auth/login", payload);
+  return response.data;
+}
+
+export async function updateProfile(token: string, fullName: string): Promise<AuthUser> {
+  const response = await apiClient.patch<AuthUser>("/api/v1/users/me", { fullName }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
   return response.data;
 }
 
