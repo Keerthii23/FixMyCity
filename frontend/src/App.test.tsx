@@ -7,7 +7,9 @@ describe("FixMyCity landing page", () => {
   it("explains the civic reporting purpose and provides account entry points", () => {
     render(<MemoryRouter><App /></MemoryRouter>);
 
-    expect(screen.getByRole("heading", { name: /see an issue\? make it heard\./i })).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toContain("See an issue?");
+    expect(heading.textContent).toContain("Make it heard.");
     expect(screen.getByRole("link", { name: /create an account/i })).toHaveAttribute("href", "/register");
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
   });
