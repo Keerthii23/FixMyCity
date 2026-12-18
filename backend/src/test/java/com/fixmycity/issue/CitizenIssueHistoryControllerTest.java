@@ -6,7 +6,6 @@ import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
 import org.junit.jupiter.api.Test;
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -79,6 +78,19 @@ class CitizenIssueHistoryControllerTest {
                 .andExpect(jsonPath("$[0].newStatus").value("IN_REVIEW"))
                 .andExpect(jsonPath("$[0].comment").value("Initial review started"))
                 .andExpect(jsonPath("$[0].changedByName").value(citizen.getFullName()));
+    }
+
+    @Test
+    void citizenReceivesEmptyTimelineWhenIssueHasNoStatusChanges() throws Exception {
+        UserAccount citizen = createCitizen("timeline-empty");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("New issue timeline", "No status updates yet.", category, citizen));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
