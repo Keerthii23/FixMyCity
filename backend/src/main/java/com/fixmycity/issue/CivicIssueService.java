@@ -114,6 +114,16 @@ public class CivicIssueService {
         }
         CivicIssue issue = civicIssueRepository.findById(issueId)
                 .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        if (actor.getRole() == UserRole.EMPLOYEE
+                && (issue.getAssignedEmployee() == null
+                || !issue.getAssignedEmployee().getId().equals(actor.getId()))) {
+            throw new AccessDeniedException("Employees can update only issues assigned to their own account.");
+        }
+        if (actor.getRole() == UserRole.DEPARTMENT_ADMIN
+                && (actor.getDepartment() == null || issue.getAssignedDepartment() == null
+                || !issue.getAssignedDepartment().getId().equals(actor.getDepartment().getId()))) {
+            throw new AccessDeniedException("Department administrators can update only issues assigned to their department.");
+        }
         IssueStatus previous = issue.getStatus();
         if (!isAllowedTransition(previous, request.status())) {
             throw new InvalidStatusTransitionException(previous, request.status());
