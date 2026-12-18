@@ -43,7 +43,7 @@ const unread = {
   read: false
 };
 
-function notificationPage(content: typeof unread[], number = 0, totalPages = 1) {
+function notificationPage(content: Array<Omit<typeof unread, "issueId"> & { issueId: number | null }>, number = 0, totalPages = 1) {
   return {
     content,
     totalElements: totalPages * 10,
