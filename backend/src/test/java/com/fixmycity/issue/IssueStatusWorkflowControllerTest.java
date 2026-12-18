@@ -1,5 +1,7 @@
 package com.fixmycity.issue;
 
+import com.fixmycity.audit.AuditEvent;
+import com.fixmycity.audit.AuditEventRepository;
 import com.fixmycity.category.IssueCategory;
 import com.fixmycity.category.IssueCategoryRepository;
 import com.fixmycity.user.UserAccount;
@@ -15,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,16 +27,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class IssueStatusWorkflowControllerTest {
-
     @Autowired private MockMvc mockMvc;
     @Autowired private UserAccountRepository users;
     @Autowired private IssueCategoryRepository categories;
     @Autowired private CivicIssueRepository issues;
     @Autowired private IssueStatusHistoryRepository history;
+    @Autowired private AuditEventRepository auditEvents;
     @Autowired private PasswordEncoder encoder;
 
     @Test
-    void employeeCanAdvanceIssueAndHistoryIsRecorded() throws Exception {
+    void employeeCanAdvanceIssueAndHistoryAndAuditAreRecorded() throws Exception {
         UserAccount citizen = createUser("citizen", UserRole.CITIZEN);
         UserAccount employee = createUser("employee", UserRole.EMPLOYEE);
         CivicIssue issue = createIssue(citizen);
@@ -48,7 +51,11 @@ class IssueStatusWorkflowControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_REVIEW"));
 
-        org.assertj.core.api.Assertions.assertThat(history.countByIssueId(issue.getId())).isEqualTo(1);
+        assertThat(history.countByIssueId(issue.getId())).isEqualTo(1);
+        assertThat(auditEvents.findAll().stream()
+                .filter(event -> issue.getId().equals(event.getResourceId()))
+                .map(AuditEvent::getAction).map(Enum::name))
+                .contains("ISSUE_STATUS_CHANGED");
     }
 
     @Test
