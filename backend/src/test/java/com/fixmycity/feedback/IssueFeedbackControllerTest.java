@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,6 +50,12 @@ class IssueFeedbackControllerTest {
                 .andExpect(jsonPath("$.rating").value(5))
                 .andExpect(jsonPath("$.comment").value("The issue was fixed quickly."));
 
+        mockMvc.perform(get("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submitted").value(true))
+                .andExpect(jsonPath("$.feedback.rating").value(5));
+
         mockMvc.perform(post("/api/v1/issues/{id}/feedback", issue.getId())
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail())))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -56,6 +63,27 @@ class IssueFeedbackControllerTest {
                                 {"rating":4}
                                 """))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void ownerCanCheckThatNoFeedbackHasBeenSubmittedYet() throws Exception {
+        UserAccount citizen = createCitizen();
+        CivicIssue issue = createIssue(citizen, IssueStatus.RESOLVED);
+        mockMvc.perform(get("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submitted").value(false))
+                .andExpect(jsonPath("$.feedback").doesNotExist());
+    }
+
+    @Test
+    void anotherCitizenCannotReadFeedbackStatusForAnIssueTheyDoNotOwn() throws Exception {
+        UserAccount owner = createCitizen();
+        UserAccount other = createCitizen();
+        CivicIssue issue = createIssue(owner, IssueStatus.RESOLVED);
+        mockMvc.perform(get("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(other.getEmail()))))
+                .andExpect(status().isNotFound());
     }
 
     @Test
