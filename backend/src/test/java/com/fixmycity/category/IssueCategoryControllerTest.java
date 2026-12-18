@@ -20,6 +20,21 @@ class IssueCategoryControllerTest {
     private MockMvc mockMvc;
 
     @Test
+    void categoryCanBeRetrievedByCaseInsensitiveSlug() throws Exception {
+        mockMvc.perform(get("/api/v1/categories/ROADS-POTHOLES"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value("roads-potholes"))
+                .andExpect(jsonPath("$.name").isNotEmpty())
+                .andExpect(jsonPath("$.description").isNotEmpty());
+    }
+
+    @Test
+    void unknownOrInactiveCategorySlugReturnsNotFound() throws Exception {
+        mockMvc.perform(get("/api/v1/categories/not-a-real-category"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void categoryCatalogIsPublicAndContainsSeededOptionsInDisplayOrder() throws Exception {
         mockMvc.perform(get("/api/v1/categories"))
                 .andExpect(status().isOk())
