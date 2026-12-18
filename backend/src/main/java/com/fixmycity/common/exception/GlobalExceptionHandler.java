@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -51,6 +52,6 @@ public class GlobalExceptionHandler {
   log.error("Unhandled exception while processing {}",r.getRequestURI(),e);return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,GENERIC_ERROR_MESSAGE,r,Map.of());
  }
  private ResponseEntity<ApiError> buildResponse(HttpStatus s,String m,HttpServletRequest r,Map<String,String> errors){
-  return ResponseEntity.status(s).body(new ApiError(Instant.now(),s.value(),s.getReasonPhrase(),m,r.getRequestURI(),errors));
+  return ResponseEntity.status(s).body(new ApiError(Instant.now(),s.value(),s.getReasonPhrase(),m,r.getRequestURI(),errors,MDC.get("requestId")));
  }
 }
