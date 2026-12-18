@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -112,6 +113,54 @@ class IssueFeedbackControllerTest {
                         .content("""
                                 {"rating":4}
                                 """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void ownerCanUpdateTheirExistingFeedbackAndTimestampIsMaintained() throws Exception {
+        UserAccount citizen = createCitizen();
+        CivicIssue issue = createIssue(citizen, IssueStatus.RESOLVED);
+        mockMvc.perform(post("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":3,\"comment\":\"Initial feedback.\"}"))
+                .andExpect(status().isCreated());
+        IssueFeedback before = feedback.findByIssueId(issue.getId()).orElseThrow();
+
+        mockMvc.perform(put("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":5,\"comment\":\"Updated after the repair was reviewed.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating").value(5))
+                .andExpect(jsonPath("$.comment").value("Updated after the repair was reviewed."));
+
+        IssueFeedback updated = feedback.findByIssueId(issue.getId()).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(updated.getUpdatedAt()).isAfterOrEqualTo(before.getUpdatedAt());
+        org.assertj.core.api.Assertions.assertThat(updated.getCreatedAt()).isEqualTo(before.getCreatedAt());
+    }
+
+    @Test
+    void anotherCitizenCannotUpdateFeedbackForAnIssueTheyDoNotOwn() throws Exception {
+        UserAccount owner = createCitizen();
+        UserAccount other = createCitizen();
+        CivicIssue issue = createIssue(owner, IssueStatus.RESOLVED);
+        feedback.saveAndFlush(new IssueFeedback(issue, owner, 3, "Owner feedback."));
+        mockMvc.perform(put("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(other.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":1,\"comment\":\"Unauthorized edit.\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void feedbackUpdateRequiresAnExistingFeedbackRecord() throws Exception {
+        UserAccount citizen = createCitizen();
+        CivicIssue issue = createIssue(citizen, IssueStatus.RESOLVED);
+        mockMvc.perform(put("/api/v1/issues/{id}/feedback", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":4}"))
                 .andExpect(status().isNotFound());
     }
 
