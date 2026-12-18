@@ -11,7 +11,7 @@ Supported query parameters:
 - createdFrom: optional inclusive ISO-8601 timestamp lower bound.
 - createdTo: optional inclusive ISO-8601 timestamp upper bound.
 
-The createdFrom timestamp must not be later than createdTo. Results are sorted newest first. Filters are combined with AND semantics and always remain scoped to the authenticated reporter, so no filter combination can expose another citizen's issues. The response includes items, page, size, total element count, total page count, and first/last flags.
+The createdFrom timestamp must not be later than createdTo. Results are sorted by creation time descending, with issue ID descending as a stable tie-breaker. This deterministic ordering keeps records with identical creation timestamps in a consistent relative order across page requests. Filters are combined with AND semantics and always remain scoped to the authenticated reporter, so no filter combination can expose another citizen's issues. The response includes items, page, size, total element count, total page count, and first/last flags.
 
 The citizen history category selector loads available categories from GET /api/v1/categories and sends the selected category ID as categoryId. Category filtering can be combined with status, priority, and submitted-date filters.
 
