@@ -46,7 +46,9 @@ class AdminDashboardControllerTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalIssues").isNumber())
-                .andExpect(jsonPath("$.totalAccounts").isNumber())
+                .andExpect(jsonPath("$.totalAccounts").value(2))
+                .andExpect(jsonPath("$.accountsByRole.SYSTEM_ADMIN").value(1))
+                .andExpect(jsonPath("$.accountsByRole.CITIZEN").value(1))
                 .andExpect(jsonPath("$.issuesByStatus.OPEN").isNumber())
                 .andExpect(jsonPath("$.scope").value("SYSTEM_WIDE"))
                 .andExpect(jsonPath("$.generatedAt").exists());
@@ -77,6 +79,8 @@ class AdminDashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalIssues").value(1))
                 .andExpect(jsonPath("$.totalAccounts").value(2))
+                .andExpect(jsonPath("$.accountsByRole.DEPARTMENT_ADMIN").value(1))
+                .andExpect(jsonPath("$.accountsByRole.EMPLOYEE").value(1))
                 .andExpect(jsonPath("$.issuesByStatus.ASSIGNED").value(1))
                 .andExpect(jsonPath("$.scope").value("DEPARTMENT"))
                 .andExpect(jsonPath("$.departmentId").value(ownDepartment.getId()))
@@ -118,6 +122,7 @@ class AdminDashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalIssues").value(0))
                 .andExpect(jsonPath("$.totalAccounts").value(0))
+                .andExpect(jsonPath("$.accountsByRole.CITIZEN").value(0))
                 .andExpect(jsonPath("$.scope").value("DEPARTMENT_UNASSIGNED"));
     }
 
