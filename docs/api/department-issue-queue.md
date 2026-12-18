@@ -12,3 +12,6 @@ The service derives the department from the authenticated department administrat
 
 
 The department queue supports optional `status` and `priority` query parameters on `GET /api/v1/department/issues/mine`. Filters are applied within the authenticated administrator's assigned department before pagination. The department workspace exposes matching status and priority controls and resets to the first page when a filter changes.
+
+
+An optional `categoryId` query parameter filters the queue to issues in the selected active category. The filter is combined with status, priority, and text search using AND semantics. The employee queue remains scoped to the authenticated employee's assignments; the department queue remains scoped to the authenticated administrator's department. Category filtering is applied before pagination.
