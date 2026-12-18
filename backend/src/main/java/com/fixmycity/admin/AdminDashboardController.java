@@ -2,6 +2,7 @@ package com.fixmycity.admin;
 
 import com.fixmycity.admin.dto.AdminDashboardOverview;
 import com.fixmycity.admin.dto.CategoryIssueCount;
+import com.fixmycity.admin.dto.FeedbackSummary;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +22,11 @@ public class AdminDashboardController {
     @GetMapping("/category-breakdown")
     public List<CategoryIssueCount> getCategoryBreakdown(@AuthenticationPrincipal Jwt jwt) {
         return dashboardService.getCategoryBreakdown(jwt.getSubject());
+    }
+
+    @GetMapping("/feedback-summary")
+    public FeedbackSummary getFeedbackSummary(@AuthenticationPrincipal Jwt jwt) {
+        return dashboardService.getFeedbackSummary(jwt.getSubject());
     }
 
     @GetMapping("/overview")

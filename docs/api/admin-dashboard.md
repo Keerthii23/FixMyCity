@@ -13,3 +13,8 @@ A department administrator without a department assignment receives an empty ove
 
 
 The administrator dashboard also exposes `GET /api/v1/admin/dashboard/category-breakdown`. System administrators receive system-wide counts grouped by category; department administrators receive counts only for issues assigned to their department. Users without an administrator role are denied access, and unassigned department administrators receive an empty list.
+
+
+## GET /api/v1/admin/dashboard/feedback-summary
+
+Returns the number of citizen feedback responses, the average rating rounded to two decimal places, and counts for each rating from 1 to 5. System administrators receive system-wide metrics. Department administrators receive metrics only for issues assigned to their department; an administrator without a department receives zero counts. Citizen accounts are denied access.

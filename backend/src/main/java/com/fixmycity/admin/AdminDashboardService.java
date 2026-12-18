@@ -2,6 +2,8 @@ package com.fixmycity.admin;
 
 import com.fixmycity.admin.dto.AdminDashboardOverview;
 import com.fixmycity.admin.dto.CategoryIssueCount;
+import com.fixmycity.admin.dto.FeedbackSummary;
+import com.fixmycity.feedback.IssueFeedbackRepository;
 import java.util.List;
 import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.CivicIssueRepository;
@@ -15,16 +17,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 @Service
 @Transactional(readOnly = true)
 public class AdminDashboardService {
     private final CivicIssueRepository issueRepository;
     private final UserAccountRepository userRepository;
+    private final IssueFeedbackRepository feedbackRepository;
 
-    public AdminDashboardService(CivicIssueRepository issueRepository, UserAccountRepository userRepository) {
+    public AdminDashboardService(CivicIssueRepository issueRepository, UserAccountRepository userRepository,
+                                 IssueFeedbackRepository feedbackRepository) {
         this.issueRepository = issueRepository;
         this.userRepository = userRepository;
+        this.feedbackRepository = feedbackRepository;
     }
 
     public AdminDashboardOverview getOverview(String authenticatedEmail) {
@@ -68,6 +74,38 @@ public class AdminDashboardService {
             throw new AccessDeniedException("Only administrators can view dashboard metrics.");
         }
         return rows.stream().map(row -> new CategoryIssueCount((String) row[0], ((Number) row[1]).longValue())).toList();
+    }
+
+    public FeedbackSummary getFeedbackSummary(String authenticatedEmail) {
+        UserAccount actor = userRepository.findByEmailIgnoreCase(authenticatedEmail)
+                .filter(UserAccount::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("The authenticated user account was not found."));
+        List<Object[]> aggregateRows;
+        List<Object[]> ratings;
+        if (actor.getRole() == UserRole.SYSTEM_ADMIN) {
+            aggregateRows = feedbackRepository.summarizeAllFeedback();
+            ratings = feedbackRepository.countAllFeedbackByRating();
+        } else if (actor.getRole() == UserRole.DEPARTMENT_ADMIN) {
+            if (actor.getDepartment() == null) return emptyFeedbackSummary();
+            Long departmentId = actor.getDepartment().getId();
+            aggregateRows = feedbackRepository.summarizeFeedbackForDepartment(departmentId);
+            ratings = feedbackRepository.countFeedbackByRatingForDepartment(departmentId);
+        } else {
+            throw new AccessDeniedException("Only administrators can view feedback metrics.");
+        }
+        Object[] aggregate = aggregateRows.get(0);
+        long total = ((Number) aggregate[0]).longValue();
+        double average = aggregate[1] == null ? 0.0 : ((Number) aggregate[1]).doubleValue();
+        Map<Integer, Long> ratingCounts = new LinkedHashMap<>();
+        for (int rating = 1; rating <= 5; rating++) ratingCounts.put(rating, 0L);
+        for (Object[] row : ratings) ratingCounts.put(((Number) row[0]).intValue(), ((Number) row[1]).longValue());
+        return new FeedbackSummary(total, Math.round(average * 100.0) / 100.0, ratingCounts);
+    }
+
+    private FeedbackSummary emptyFeedbackSummary() {
+        Map<Integer, Long> ratingCounts = new LinkedHashMap<>();
+        for (int rating = 1; rating <= 5; rating++) ratingCounts.put(rating, 0L);
+        return new FeedbackSummary(0, 0.0, ratingCounts);
     }
 
     private Map<IssueStatus, Long> emptyCounts() {

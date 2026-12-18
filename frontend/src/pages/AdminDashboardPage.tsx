@@ -2,20 +2,21 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { buildAdminDashboardCsv, getAdminCategoryBreakdown, getAdminDashboard, type AdminDashboardOverview, type CategoryIssueCount } from "../services/adminDashboardService";
+import { buildAdminDashboardCsv, getAdminCategoryBreakdown, getAdminDashboard, getAdminFeedbackSummary, type AdminDashboardOverview, type AdminFeedbackSummary, type CategoryIssueCount } from "../services/adminDashboardService";
 
 function AdminDashboardPage() {
   const { user, accessToken } = useAuth();
   const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
   const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryIssueCount[]>([]);
+  const [feedbackSummary, setFeedbackSummary] = useState<AdminFeedbackSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!accessToken || !user || !["SYSTEM_ADMIN", "DEPARTMENT_ADMIN"].includes(user.role)) return;
     let active = true;
-    Promise.all([getAdminDashboard(accessToken), getAdminCategoryBreakdown(accessToken)])
-      .then(([data, categories]) => { if (active) { setOverview(data); setCategoryBreakdown(categories); } })
+    Promise.all([getAdminDashboard(accessToken), getAdminCategoryBreakdown(accessToken), getAdminFeedbackSummary(accessToken)])
+      .then(([data, categories, feedback]) => { if (active) { setOverview(data); setCategoryBreakdown(categories); setFeedbackSummary(feedback); } })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -62,6 +63,18 @@ function AdminDashboardPage() {
               </article>
             </div>
             <button className="secondary-link" type="button" onClick={handleDownloadReport}>Download CSV report</button>
+            {feedbackSummary && <>
+              <h2 className="section-title">Citizen resolution feedback</h2>
+              <div className="dashboard-actions" aria-label="Resolution feedback summary">
+                <article className="issue-item"><p className="eyebrow">Responses</p><h3>{feedbackSummary.totalResponses}</h3></article>
+                <article className="issue-item"><p className="eyebrow">Average rating</p><h3>{feedbackSummary.averageRating.toFixed(2)} / 5</h3></article>
+              </div>
+              <ul className="issue-list" aria-label="Feedback rating distribution">
+                {[5, 4, 3, 2, 1].map((rating) => <li className="issue-item" key={rating}>
+                  <span>{rating} star{rating === 1 ? "" : "s"}</span><strong>{feedbackSummary.ratingCounts[String(rating)] ?? 0}</strong>
+                </li>)}
+              </ul>
+            </>}
             <h2 className="section-title">Issues by category</h2>
             {categoryBreakdown.length === 0 ? <p className="auth-copy">No categorized issues are available in this scope.</p> : (
               <ul className="issue-list">
