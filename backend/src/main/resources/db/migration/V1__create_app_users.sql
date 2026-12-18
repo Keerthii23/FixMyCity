@@ -1,4 +1,6 @@
 -- Initial identity storage. Email normalization is enforced by the application service.
+-- InnoDB is MySQL's default storage engine; omit vendor-specific table options so
+-- the same migration can be exercised by the H2 MySQL-compatibility test profile.
 CREATE TABLE app_users (
     id BIGINT NOT NULL AUTO_INCREMENT,
     full_name VARCHAR(100) NOT NULL,
@@ -12,4 +14,4 @@ CREATE TABLE app_users (
     CONSTRAINT uq_app_users_email UNIQUE (email),
     CONSTRAINT chk_app_users_role
         CHECK (role IN ('CITIZEN', 'EMPLOYEE', 'DEPARTMENT_ADMIN', 'SYSTEM_ADMIN'))
-) ENGINE=InnoDB;
+);
