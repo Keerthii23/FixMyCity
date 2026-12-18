@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtTokenService {
 
-    private static final String ISSUER = "fixmycity";
+    private static final String ISSUER = "https://fixmycity.local";
 
     private final JwtEncoder jwtEncoder;
     private final JwtDecoder jwtDecoder;
