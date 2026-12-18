@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -68,7 +69,8 @@ class CitizenIssueSearchControllerTest {
         CivicIssue matching = issues.saveAndFlush(new CivicIssue("Unique Beacon Marker", "A unique beacon marker is damaged near the crossing.", category, other));
         issues.saveAndFlush(new CivicIssue("Unrelated Drain Marker", "An unrelated drainage marker.", category, other));
         mockMvc.perform(get("/api/v1/issues/similar?categoryId=" + category.getId() + "&query=unique%20beacon")
-                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(matching.getId()))
@@ -81,7 +83,8 @@ class CitizenIssueSearchControllerTest {
     void similarIssueSuggestionsRequireMeaningfulSearchText() throws Exception {
         UserAccount citizen = createCitizen("similar-short");
         mockMvc.perform(get("/api/v1/issues/similar?categoryId=1&query=ab")
-                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
                 .andExpect(status().isBadRequest());
     }
 
