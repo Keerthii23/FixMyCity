@@ -67,8 +67,9 @@ class CivicIssueLifecycleIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andReturn();
-        Long issueId = com.jayway.jsonpath.JsonPath.read(
+        Number issueNumber = com.jayway.jsonpath.JsonPath.read(
                 created.getResponse().getContentAsString(), "$.id");
+        Long issueId = issueNumber.longValue();
 
         mockMvc.perform(patch("/api/v1/issues/{issueId}/status", issueId)
                         .with(jwt().jwt(token -> token.subject(administrator.getEmail()))
