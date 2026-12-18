@@ -49,7 +49,9 @@ class CivicIssueControllerTest {
                 .andExpect(jsonPath("$.categoryName").value("Street Lighting"))
                 .andExpect(jsonPath("$.reporterId").value(citizen.getId()))
                 .andExpect(jsonPath("$.status").value("OPEN"))
-                .andExpect(jsonPath("$.priority").value("MEDIUM"));
+                .andExpect(jsonPath("$.priority").value("MEDIUM"))
+                .andExpect(jsonPath("$.slaDueAt").isNotEmpty())
+                .andExpect(jsonPath("$.slaBreached").value(false));
     }
 
     @Test

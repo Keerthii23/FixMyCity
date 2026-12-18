@@ -219,8 +219,6 @@ public class CivicIssueService {
         return toResponse(saved);
     }
 
-
-
     @Transactional(readOnly = true)
     public IssuePageResponse getAssignedIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, String query) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
@@ -249,7 +247,6 @@ public class CivicIssueService {
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
                 result.isFirst(), result.isLast());
     }
-
 
     @Transactional(readOnly = true)
     public IssuePageResponse getDepartmentIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, String query) {
@@ -347,12 +344,15 @@ public class CivicIssueService {
                 .map(value -> new IssueLocationResponse(value.getLatitude(), value.getLongitude(),
                         value.getAddress(), value.getLandmark()))
                 .orElse(null);
+        Instant evaluatedAt = Instant.now();
         return new IssueResponse(issue.getId(), issue.getTitle(), issue.getDescription(),
                 issue.getCategory().getId(), issue.getCategory().getName(), issue.getReporter().getId(),
                 issue.getAssignedEmployee() == null ? null : issue.getAssignedEmployee().getId(),
                 issue.getAssignedEmployee() == null ? null : issue.getAssignedEmployee().getFullName(),
                 issue.getAssignedDepartment() == null ? null : issue.getAssignedDepartment().getId(),
                 issue.getAssignedDepartment() == null ? null : issue.getAssignedDepartment().getName(),
-                issue.getStatus(), issue.getPriority(), issue.getCreatedAt(), issue.getUpdatedAt(), location);
+                issue.getStatus(), issue.getPriority(), issue.getCreatedAt(), issue.getUpdatedAt(), location,
+                IssueSlaPolicy.dueAt(issue.getPriority(), issue.getCreatedAt()),
+                IssueSlaPolicy.isBreached(issue.getPriority(), issue.getCreatedAt(), issue.getStatus(), evaluatedAt));
     }
 }
