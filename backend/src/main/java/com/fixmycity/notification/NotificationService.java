@@ -40,11 +40,14 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<NotificationResponse> getMyNotifications(String email, int page, int size) {
+    public Page<NotificationResponse> getMyNotifications(String email, int page, int size, boolean unreadOnly) {
         UserAccount recipient = findEnabledRecipient(email);
         PageRequest pageable = PageRequest.of(page, size,
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        return notificationRepository.findAllByRecipientId(recipient.getId(), pageable).map(this::toResponse);
+        Page<Notification> notifications = unreadOnly
+                ? notificationRepository.findAllByRecipientIdAndReadAtIsNull(recipient.getId(), pageable)
+                : notificationRepository.findAllByRecipientId(recipient.getId(), pageable);
+        return notifications.map(this::toResponse);
     }
 
     public NotificationResponse markRead(String email, Long id) {

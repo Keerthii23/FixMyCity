@@ -26,10 +26,10 @@ const apiClient = axios.create({
   timeout: 10000
 });
 
-export async function getNotifications(token: string, page = 0, size = 10): Promise<NotificationPage> {
+export async function getNotifications(token: string, page = 0, size = 10, unreadOnly = false): Promise<NotificationPage> {
   const response = await apiClient.get<NotificationPage>("/api/v1/notifications/mine/page", {
     headers: { Authorization: `Bearer ${token}` },
-    params: { page, size }
+    params: { page, size, unreadOnly }
   });
   return response.data;
 }
