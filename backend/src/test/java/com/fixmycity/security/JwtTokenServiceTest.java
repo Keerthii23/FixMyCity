@@ -27,7 +27,7 @@ class JwtTokenServiceTest {
         Jwt decoded = jwtTokenService.decode(token);
 
         assertThat(decoded.getSubject()).isEqualTo("citizen@example.test");
-        assertThat(decoded.getIssuer()).hasToString("fixmycity");
+        assertThat(decoded.getIssuer()).hasToString("https://fixmycity.local");
         assertThat(decoded.getClaimAsStringList("roles")).containsExactly("CITIZEN");
         assertThat(decoded.getIssuedAt()).isNotNull();
         assertThat(decoded.getExpiresAt()).isAfter(Instant.now());
