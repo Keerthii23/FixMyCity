@@ -24,7 +24,7 @@ public class SecurityConfiguration {
    .httpBasic(AbstractHttpConfigurer::disable).logout(AbstractHttpConfigurer::disable).requestCache(AbstractHttpConfigurer::disable)
    .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
    .authorizeHttpRequests(a->a.requestMatchers("/actuator/health","/actuator/health/**").permitAll()
-    .requestMatchers("/api/v1/auth/register","/api/v1/auth/login","/api/v1/categories").permitAll().anyRequest().authenticated())
+    .requestMatchers("/api/v1/auth/register","/api/v1/auth/login","/api/v1/categories","/api/v1/categories/**").permitAll().anyRequest().authenticated())
    .oauth2ResourceServer(o->o.jwt(j->j.jwtAuthenticationConverter(jwtAuthenticationConverter())))
    .headers(h->h.frameOptions(f->f.deny())).build();
  }
