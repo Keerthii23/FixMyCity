@@ -1,10 +1,12 @@
 package com.fixmycity.audit;
 
 import com.fixmycity.audit.dto.AuditEventPageResponse;
+import com.fixmycity.audit.dto.AuditEventResponse;
 import java.time.Instant;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +19,11 @@ public class AuditEventController {
 
     public AuditEventController(AuditEventQueryService queryService) {
         this.queryService = queryService;
+    }
+
+    @GetMapping("/{eventId}")
+    public AuditEventResponse getEvent(@PathVariable Long eventId) {
+        return queryService.getEvent(eventId);
     }
 
     @GetMapping
