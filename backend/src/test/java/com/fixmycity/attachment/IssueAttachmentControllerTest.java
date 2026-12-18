@@ -90,6 +90,39 @@ class IssueAttachmentControllerTest {
     }
 
     @Test
+    void assignedEmployeeCanUploadWorkEvidenceForTheirIssue() throws Exception {
+        UserAccount citizen = createUser();
+        UserAccount employee = createEmployee();
+        CivicIssue issue = createIssue(citizen);
+        issue.assignTo(employee);
+        issues.saveAndFlush(issue);
+        MockMultipartFile file = new MockMultipartFile("file", "resolution.png", "image/png", PNG_HEADER);
+
+        mockMvc.perform(multipart("/api/v1/issues/{issueId}/attachments", issue.getId())
+                        .file(file).with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.uploadedById").value(employee.getId()))
+                .andExpect(jsonPath("$.originalFileName").value("resolution.png"));
+    }
+
+    @Test
+    void anotherEmployeeCannotUploadEvidenceToAnIssueTheyDoNotOwn() throws Exception {
+        UserAccount citizen = createUser();
+        UserAccount assignedEmployee = createEmployee();
+        UserAccount otherEmployee = createEmployee();
+        CivicIssue issue = createIssue(citizen);
+        issue.assignTo(assignedEmployee);
+        issues.saveAndFlush(issue);
+        MockMultipartFile file = new MockMultipartFile("file", "resolution.png", "image/png", PNG_HEADER);
+
+        mockMvc.perform(multipart("/api/v1/issues/{issueId}/attachments", issue.getId())
+                        .file(file).with(jwt().jwt(token -> token.subject(otherEmployee.getEmail()))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void rejectsFilesThatDoNotContainAnAllowedImageSignature() throws Exception {
         UserAccount citizen = createUser();
         CivicIssue issue = createIssue(citizen);
@@ -124,6 +157,12 @@ class IssueAttachmentControllerTest {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
             }
         }
+    }
+
+    private UserAccount createEmployee() {
+        String email = "attachment-employee-" + java.util.UUID.randomUUID() + "@example.test";
+        return users.saveAndFlush(new UserAccount("Attachment Employee", email,
+                encoder.encode("Strong-Password-123!"), UserRole.EMPLOYEE));
     }
 
     private UserAccount createUser() {
