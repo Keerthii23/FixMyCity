@@ -149,7 +149,7 @@ public class CivicIssueService {
         }
         Page<CivicIssue> matches = civicIssueRepository.findSimilarIssues(categoryId,
                 List.of(IssueStatus.OPEN, IssueStatus.IN_REVIEW, IssueStatus.ASSIGNED, IssueStatus.IN_PROGRESS),
-                normalized.toLowerCase(Locale.ROOT), PageRequest.of(0, 5,
+                "%" + normalized.toLowerCase(Locale.ROOT) + "%", PageRequest.of(0, 5,
                         Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return matches.getContent().stream()
                 .map(issue -> new SimilarIssueResponse(issue.getId(), issue.getTitle(), issue.getStatus(), issue.getCreatedAt()))
