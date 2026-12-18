@@ -153,7 +153,7 @@ public class CivicIssueService {
                         Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return matches.getContent().stream()
                 .map(issue -> new SimilarIssueResponse(issue.getId(), issue.getTitle(), issue.getStatus(), issue.getCreatedAt()))
-                .toList();      .toList();
+                .toList();
     }
 
     public IssueResponse transitionStatus(String email, Long issueId, UpdateIssueStatusRequest request) {
