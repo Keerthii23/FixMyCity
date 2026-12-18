@@ -134,6 +134,7 @@ export interface CitizenIssueFilters {
   categoryId?: number;
   createdFrom?: string;
   createdTo?: string;
+  query?: string;
   page?: number;
   size?: number;
 }
@@ -151,7 +152,8 @@ export async function searchMyIssues(
       ...(filters.priority ? { priority: filters.priority } : {}),
       ...(filters.categoryId !== undefined ? { categoryId: filters.categoryId } : {}),
       ...(filters.createdFrom ? { createdFrom: filters.createdFrom } : {}),
-      ...(filters.createdTo ? { createdTo: filters.createdTo } : {})
+      ...(filters.createdTo ? { createdTo: filters.createdTo } : {}),
+      ...(filters.query ? { query: filters.query } : {})
     }
   });
   return response.data;

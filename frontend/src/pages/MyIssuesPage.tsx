@@ -16,6 +16,8 @@ function MyIssuesPage() {
   const [categoryLoadError, setCategoryLoadError] = useState("");
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
@@ -54,7 +56,8 @@ function MyIssuesPage() {
       ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {}),
       ...(categoryFilter !== "ALL" ? { categoryId: Number(categoryFilter) } : {}),
       ...(createdFrom ? { createdFrom: new Date(`${createdFrom}T00:00:00`).toISOString() } : {}),
-      ...(createdTo ? { createdTo: new Date(`${createdTo}T23:59:59.999`).toISOString() } : {})
+      ...(createdTo ? { createdTo: new Date(`${createdTo}T23:59:59.999`).toISOString() } : {}),
+      ...(searchQuery ? { query: searchQuery } : {})
     })
       .then((result) => {
         if (!active) return;
@@ -67,7 +70,7 @@ function MyIssuesPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, statusFilter, priorityFilter, categoryFilter, createdFrom, createdTo]);
+  }, [accessToken, page, statusFilter, priorityFilter, categoryFilter, createdFrom, createdTo, searchQuery]);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
 
@@ -169,6 +172,8 @@ function MyIssuesPage() {
     setCategoryFilter("ALL");
     setCreatedFrom("");
     setCreatedTo("");
+    setSearchInput("");
+    setSearchQuery("");
     setPage(0);
   }
 
@@ -184,6 +189,14 @@ function MyIssuesPage() {
           <Link className="primary-link" to="/issues/new">Report an issue</Link>
         </div>
         <div className="dashboard-actions" aria-label="Issue filters">
+          <label>Search reports
+            <input aria-label="Search issue reports" type="search" value={searchInput} maxLength={120}
+              placeholder="Search title or description"
+              onChange={(event) => setSearchInput(event.target.value)} />
+          </label>
+          <button className="secondary-link" type="button"
+            disabled={searchInput.trim().length < 3 || searchInput.trim().length > 120}
+            onClick={() => { setSearchQuery(searchInput.trim()); setPage(0); }}>Search</button>
           <label>
             Status
             <select aria-label="Filter by status" value={statusFilter}

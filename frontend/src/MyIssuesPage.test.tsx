@@ -35,6 +35,20 @@ describe("citizen issue history page", () => {
 
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+  it("searches issue titles and descriptions while preserving citizen ownership", async () => {
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.type(screen.getByRole("searchbox", { name: "Search issue reports" }), "blocked drain");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10, query: "blocked drain"
+    }));
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", { page: 0, size: 10 }));
+  });
+
   it("filters citizen reports by category and clears the category selection", async () => {
     vi.mocked(getIssueCategories).mockResolvedValue([
       { id: 4, name: "Drainage and Sewage", slug: "drainage", description: "Drainage issues" },
