@@ -2,6 +2,8 @@ package com.fixmycity.admin;
 
 import com.fixmycity.category.IssueCategory;
 import com.fixmycity.category.IssueCategoryRepository;
+import com.fixmycity.department.Department;
+import com.fixmycity.department.DepartmentRepository;
 import com.fixmycity.issue.CivicIssue;
 import com.fixmycity.issue.CivicIssueRepository;
 import com.fixmycity.issue.IssueStatus;
@@ -16,7 +18,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -29,23 +30,69 @@ class AdminDashboardControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserAccountRepository users;
     @Autowired private IssueCategoryRepository categories;
+    @Autowired private DepartmentRepository departments;
     @Autowired private CivicIssueRepository issues;
     @Autowired private PasswordEncoder encoder;
 
     @Test
-    void systemAdminCanViewAggregatedIssueAndAccountCounts() throws Exception {
+    void systemAdminCanViewSystemWideAggregatedCounts() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
         UserAccount citizen = createUser(UserRole.CITIZEN);
         IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
         issues.saveAndFlush(new CivicIssue("Dashboard open issue", "An issue for dashboard metrics.", category, citizen));
 
         mockMvc.perform(get("/api/v1/admin/dashboard/overview")
-                        .with(jwt().jwt(token -> token.subject("admin@example.test"))
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalIssues").isNumber())
                 .andExpect(jsonPath("$.totalAccounts").isNumber())
                 .andExpect(jsonPath("$.issuesByStatus.OPEN").isNumber())
+                .andExpect(jsonPath("$.scope").value("SYSTEM_WIDE"))
                 .andExpect(jsonPath("$.generatedAt").exists());
+    }
+
+    @Test
+    void departmentAdminSeesOnlyTheirDepartmentsAssignedIssuesAndAccounts() throws Exception {
+        Department ownDepartment = createDepartment();
+        Department otherDepartment = createDepartment();
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        admin.assignDepartment(ownDepartment);
+        users.saveAndFlush(admin);
+        UserAccount ownEmployee = createEmployee(ownDepartment);
+        UserAccount otherEmployee = createEmployee(otherDepartment);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+
+        CivicIssue ownIssue = new CivicIssue("Own department issue", "Assigned to this department.", category, citizen);
+        ownIssue.assignTo(ownEmployee);
+        issues.saveAndFlush(ownIssue);
+        CivicIssue otherIssue = new CivicIssue("Other department issue", "Assigned elsewhere.", category, citizen);
+        otherIssue.assignTo(otherEmployee);
+        issues.saveAndFlush(otherIssue);
+
+        mockMvc.perform(get("/api/v1/admin/dashboard/overview")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalIssues").value(1))
+                .andExpect(jsonPath("$.totalAccounts").value(2))
+                .andExpect(jsonPath("$.issuesByStatus.ASSIGNED").value(1))
+                .andExpect(jsonPath("$.scope").value("DEPARTMENT"))
+                .andExpect(jsonPath("$.departmentId").value(ownDepartment.getId()))
+                .andExpect(jsonPath("$.departmentName").value(ownDepartment.getName()));
+    }
+
+    @Test
+    void departmentAdminWithoutDepartmentReceivesAnEmptyScopedOverview() throws Exception {
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/dashboard/overview")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalIssues").value(0))
+                .andExpect(jsonPath("$.totalAccounts").value(0))
+                .andExpect(jsonPath("$.scope").value("DEPARTMENT_UNASSIGNED"));
     }
 
     @Test
@@ -57,8 +104,19 @@ class AdminDashboardControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    private Department createDepartment() {
+        String suffix = String.valueOf(System.nanoTime() % 1_000_000_000L);
+        return departments.saveAndFlush(new Department("Dashboard Dept " + suffix, "DB" + suffix,
+                "Department for dashboard tests."));
+    }
+    private UserAccount createEmployee(Department department) {
+        UserAccount employee = createUser(UserRole.EMPLOYEE);
+        employee.assignDepartment(department);
+        return users.saveAndFlush(employee);
+    }
     private UserAccount createUser(UserRole role) {
         String email = "dashboard-" + java.util.UUID.randomUUID() + "@example.test";
-        return users.saveAndFlush(new UserAccount("Dashboard User", email, encoder.encode("Strong-Password-123!"), role));
+        return users.saveAndFlush(new UserAccount("Dashboard User", email,
+                encoder.encode("Strong-Password-123!"), role));
     }
 }

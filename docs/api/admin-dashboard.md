@@ -1,7 +1,12 @@
-# Administrative dashboard overview
+# Administrative Dashboard Scoping
 
-## GET /api/v1/admin/dashboard/overview
+GET /api/v1/admin/dashboard/overview
 
-Requires the `DEPARTMENT_ADMIN` or `SYSTEM_ADMIN` role. Returns aggregate issue counts by workflow status, the total issue count, the total registered account count, and the generation timestamp.
+SYSTEM_ADMIN users receive system-wide issue and account aggregates.
 
-The endpoint returns aggregate data only; it does not expose citizen names, email addresses, issue descriptions, or other personally identifying details. All counts are computed from repository queries against the current database state.
+DEPARTMENT_ADMIN users receive only:
+- Issues assigned to their department, grouped by status.
+- Accounts associated with their department.
+- Their department ID and name, with scope set to DEPARTMENT.
+
+A department administrator without a department assignment receives an empty overview with scope DEPARTMENT_UNASSIGNED. The service derives the administrator and department from the authenticated JWT subject; client-supplied department identifiers are not accepted.

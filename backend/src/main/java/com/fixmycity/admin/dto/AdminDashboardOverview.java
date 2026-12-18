@@ -8,6 +8,9 @@ public record AdminDashboardOverview(
         long totalIssues,
         long totalAccounts,
         Map<IssueStatus, Long> issuesByStatus,
+        String scope,
+        Long departmentId,
+        String departmentName,
         Instant generatedAt
 ) {
     public AdminDashboardOverview {
