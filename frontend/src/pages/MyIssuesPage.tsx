@@ -242,7 +242,7 @@ function MyIssuesPage() {
               min={createdFrom || undefined} onChange={(event) => updateCreatedTo(event.target.value)} />
           </label>
           <button className="secondary-link" type="button"
-            disabled={statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !createdFrom && !createdTo}
+            disabled={statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !createdFrom && !createdTo && !searchQuery}
             onClick={clearFilters}>Clear filters</button>
           <span>{totalElements} report{totalElements === 1 ? "" : "s"}</span>
           {categoryLoadError && <span role="status">{categoryLoadError}</span>}
