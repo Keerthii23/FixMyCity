@@ -7,8 +7,12 @@ import com.fixmycity.notification.dto.NotificationReadAllResponse;
 import com.fixmycity.notification.dto.NotificationResponse;
 import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
@@ -16,37 +20,57 @@ import java.util.List;
 public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserAccountRepository userAccountRepository;
+
     public NotificationService(NotificationRepository notificationRepository, UserAccountRepository userAccountRepository) {
-        this.notificationRepository=notificationRepository; this.userAccountRepository=userAccountRepository;
+        this.notificationRepository = notificationRepository;
+        this.userAccountRepository = userAccountRepository;
     }
+
     public void createIssueStatusChanged(CivicIssue issue, IssueStatus previous, IssueStatus next) {
-        String message="Your report #"+issue.getId()+" moved from "+previous+" to "+next+".";
-        notificationRepository.save(new Notification(issue.getReporter(),issue,NotificationType.ISSUE_STATUS_CHANGED,
-                "Issue status updated",message));
+        String message = "Your report #" + issue.getId() + " moved from " + previous + " to " + next + ".";
+        notificationRepository.save(new Notification(issue.getReporter(), issue, NotificationType.ISSUE_STATUS_CHANGED,
+                "Issue status updated", message));
     }
-    @Transactional(readOnly=true)
+
+    @Transactional(readOnly = true)
     public List<NotificationResponse> getMyNotifications(String email) {
-        UserAccount recipient=findEnabledRecipient(email);
-        return notificationRepository.findAllByRecipientIdOrderByCreatedAtDesc(recipient.getId()).stream().map(this::toResponse).toList();
+        UserAccount recipient = findEnabledRecipient(email);
+        return notificationRepository.findAllByRecipientIdOrderByCreatedAtDesc(recipient.getId())
+                .stream().map(this::toResponse).toList();
     }
-    public NotificationResponse markRead(String email,Long id) {
-        UserAccount recipient=findEnabledRecipient(email);
-        Notification notification=notificationRepository.findByIdAndRecipientId(id,recipient.getId())
-                .orElseThrow(()->new ResourceNotFoundException("The requested notification was not found."));
-        notification.markRead(); return toResponse(notificationRepository.save(notification));
+
+    @Transactional(readOnly = true)
+    public Page<NotificationResponse> getMyNotifications(String email, int page, int size) {
+        UserAccount recipient = findEnabledRecipient(email);
+        PageRequest pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return notificationRepository.findAllByRecipientId(recipient.getId(), pageable).map(this::toResponse);
     }
+
+    public NotificationResponse markRead(String email, Long id) {
+        UserAccount recipient = findEnabledRecipient(email);
+        Notification notification = notificationRepository.findByIdAndRecipientId(id, recipient.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("The requested notification was not found."));
+        notification.markRead();
+        return toResponse(notificationRepository.save(notification));
+    }
+
     public NotificationReadAllResponse markAllRead(String email) {
-        UserAccount recipient=findEnabledRecipient(email);
-        List<Notification> unread=notificationRepository.findAllByRecipientIdAndReadAtIsNull(recipient.getId());
-        unread.forEach(Notification::markRead); notificationRepository.saveAll(unread);
+        UserAccount recipient = findEnabledRecipient(email);
+        List<Notification> unread = notificationRepository.findAllByRecipientIdAndReadAtIsNull(recipient.getId());
+        unread.forEach(Notification::markRead);
+        notificationRepository.saveAll(unread);
         return new NotificationReadAllResponse(unread.size());
     }
+
     private UserAccount findEnabledRecipient(String email) {
         return userAccountRepository.findByEmailIgnoreCase(email).filter(UserAccount::isEnabled)
-                .orElseThrow(()->new ResourceNotFoundException("The authenticated user account was not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("The authenticated user account was not found."));
     }
+
     private NotificationResponse toResponse(Notification n) {
-        return new NotificationResponse(n.getId(),n.getType(),n.getTitle(),n.getMessage(),
-                n.getIssue()==null?null:n.getIssue().getId(),n.getCreatedAt(),n.getReadAt(),n.getReadAt()!=null);
+        return new NotificationResponse(n.getId(), n.getType(), n.getTitle(), n.getMessage(),
+                n.getIssue() == null ? null : n.getIssue().getId(), n.getCreatedAt(), n.getReadAt(),
+                n.getReadAt() != null);
     }
 }
