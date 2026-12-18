@@ -44,9 +44,10 @@ public class JwtConfiguration {
 
     @Bean
     JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder.withSecretKey(secretKey)
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
-                .jwtValidator(JwtValidators.createDefaultWithIssuer("https://fixmycity.local"))
                 .build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer("https://fixmycity.local"));
+        return decoder;
     }
 }
