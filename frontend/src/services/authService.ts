@@ -43,6 +43,12 @@ export async function login(payload: LoginPayload): Promise<AuthResponse> {
   return response.data;
 }
 
+export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<void> {
+  await apiClient.patch("/api/v1/users/me/password", { currentPassword, newPassword }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+}
+
 export async function updateProfile(token: string, fullName: string): Promise<AuthUser> {
   const response = await apiClient.patch<AuthUser>("/api/v1/users/me", { fullName }, {
     headers: { Authorization: `Bearer ${token}` }

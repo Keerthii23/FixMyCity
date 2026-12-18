@@ -6,6 +6,7 @@ import ProfilePage from "./pages/ProfilePage";
 
 const mocks = vi.hoisted(() => ({
   updateProfile: vi.fn(),
+  changePassword: vi.fn(),
   updateUser: vi.fn()
 }));
 
@@ -21,6 +22,7 @@ vi.mock("./context/AuthContext", () => ({
 
 vi.mock("./services/authService", () => ({
   updateProfile: mocks.updateProfile,
+  changePassword: mocks.changePassword,
   getApiErrorMessage: () => "Unable to save profile."
 }));
 
@@ -48,6 +50,30 @@ describe("profile page", () => {
     expect(mocks.updateUser).toHaveBeenCalledWith(updated);
     expect(await screen.findByRole("status")).toHaveTextContent("Your profile has been updated.");
     expect(screen.getByLabelText(/email address/i)).toHaveValue("person@example.test");
+  });
+
+  it("changes the password after confirmation and clears the form", async () => {
+    mocks.changePassword.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<MemoryRouter><ProfilePage /></MemoryRouter>);
+    await user.type(screen.getByLabelText(/current password/i), "Strong-Password-123!");
+    await user.type(screen.getByLabelText(/^new password$/i), "New-Strong-Password-456!");
+    await user.type(screen.getByLabelText(/confirm new password/i), "New-Strong-Password-456!");
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await waitFor(() => expect(mocks.changePassword).toHaveBeenCalledWith("test-token", "Strong-Password-123!", "New-Strong-Password-456!"));
+    expect(await screen.findByText("Your password has been changed.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/current password/i)).toHaveValue("");
+  });
+
+  it("rejects a password confirmation mismatch without calling the API", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><ProfilePage /></MemoryRouter>);
+    await user.type(screen.getByLabelText(/current password/i), "Strong-Password-123!");
+    await user.type(screen.getByLabelText(/^new password$/i), "New-Strong-Password-456!");
+    await user.type(screen.getByLabelText(/confirm new password/i), "Different-Strong-Password-789!");
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The new password and confirmation do not match.");
+    expect(mocks.changePassword).not.toHaveBeenCalled();
   });
 
   it("shows an API error without replacing the current profile", async () => {

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { getApiErrorMessage, updateProfile } from "../services/authService";
+import { changePassword, getApiErrorMessage, updateProfile } from "../services/authService";
 
 function ProfilePage() {
   const { user, accessToken, updateUser } = useAuth();
@@ -9,6 +9,12 @@ function ProfilePage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   const token = accessToken;
@@ -35,6 +41,30 @@ function ProfilePage() {
     }
   }
 
+  async function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+    if (newPassword.length < 12 || newPassword.length > 72) {
+      setPasswordError("Your new password must contain between 12 and 72 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("The new password and confirmation do not match.");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await changePassword(token, currentPassword, newPassword);
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      setPasswordSuccess("Your password has been changed.");
+    } catch (requestError) {
+      setPasswordError(getApiErrorMessage(requestError));
+    } finally {
+      setChangingPassword(false);
+    }
+  }
+
   return (
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="profile-title">
@@ -56,6 +86,25 @@ function ProfilePage() {
             {submitting ? "Saving…" : "Save changes"}
           </button>
         </form>
+        <section className="auth-card" aria-labelledby="password-title">
+          <h2 id="password-title" className="section-title">Change password</h2>
+          <form className="auth-form" onSubmit={handlePasswordChange}>
+            <label htmlFor="currentPassword">Current password</label>
+            <input id="currentPassword" type="password" autoComplete="current-password" required value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)} />
+            <label htmlFor="newPassword">New password</label>
+            <input id="newPassword" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)} />
+            <label htmlFor="confirmPassword">Confirm new password</label>
+            <input id="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)} />
+            {passwordError && <p className="form-error" role="alert">{passwordError}</p>}
+            {passwordSuccess && <p className="form-success" role="status">{passwordSuccess}</p>}
+            <button className="primary-link auth-submit" type="submit" disabled={changingPassword}>
+              {changingPassword ? "Changing…" : "Change password"}
+            </button>
+          </form>
+        </section>
         <p className="auth-switch"><Link to="/dashboard">Back to dashboard</Link></p>
       </section>
     </main>
