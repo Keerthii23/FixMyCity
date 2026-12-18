@@ -155,6 +155,48 @@ class IssueAttachmentControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void issueOwnerCanBrowseAttachmentMetadataAcrossPages() throws Exception {
+        UserAccount citizen = createUser();
+        CivicIssue issue = createIssue(citizen);
+        for (int index = 1; index <= 3; index++) {
+            MockMultipartFile file = new MockMultipartFile("file", "evidence-" + index + ".png",
+                    "image/png", PNG_HEADER);
+            mockMvc.perform(multipart("/api/v1/issues/{issueId}/attachments", issue.getId())
+                            .file(file).with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/attachments/page?page=0&size=2", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(false));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/attachments/page?page=1&size=2", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.last").value(true));
+    }
+
+    @Test
+    void attachmentMetadataPaginationRejectsInvalidBounds() throws Exception {
+        UserAccount citizen = createUser();
+        CivicIssue issue = createIssue(citizen);
+        mockMvc.perform(get("/api/v1/issues/{issueId}/attachments/page?page=-1", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/issues/{issueId}/attachments/page?size=101", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+    }
+
     @AfterEach
     void removeTestFiles() throws IOException {
         if (Files.exists(STORAGE)) {
