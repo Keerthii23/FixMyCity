@@ -47,3 +47,15 @@ export async function getDepartmentIssues(token: string, page = 0, size = 10): P
   );
   return response.data;
 }
+
+export async function updateIssueStatus(
+  token: string,
+  issueId: number,
+  status: string,
+  comment: string
+): Promise<CreatedIssue> {
+  const response = await apiClient.patch<CreatedIssue>(`/api/v1/issues/${issueId}/status`, { status, comment }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
