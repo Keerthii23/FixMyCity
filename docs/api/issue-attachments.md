@@ -17,3 +17,8 @@ Attachment downloads are returned as forced attachments with `X-Content-Type-Opt
 
 
 Assigned employees can also upload work/resolution evidence to issues assigned to their own account. Department administrators and system administrators retain their existing access. Uploads are limited to 5 MB and validated by image signature (PNG, JPEG, or WebP); an employee cannot attach files to another employee's issue.
+
+
+## Paginated attachment metadata
+
+For reports with many evidence files, use `GET /api/v1/issues/{issueId}/attachments/page?page=0&size=20`. The response includes `items`, `page`, `size`, `totalElements`, `totalPages`, `first`, and `last`. Page indexes are zero-based and page sizes must be between 1 and 100. Metadata is ordered by upload time ascending and attachment ID ascending. The existing `GET /api/v1/issues/{issueId}/attachments` endpoint remains available for clients that need the complete list. The same issue-level authorization checks apply to both endpoints.
