@@ -6,11 +6,16 @@ import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.dto.CreateIssueRequest;
 import com.fixmycity.issue.dto.IssueLocationRequest;
 import com.fixmycity.issue.dto.IssueLocationResponse;
+import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,13 +32,9 @@ public class CivicIssueService {
     private final IssueStatusHistoryRepository historyRepository;
     private final IssueLocationRepository locationRepository;
 
-    public CivicIssueService(
-            CivicIssueRepository civicIssueRepository,
-            IssueCategoryRepository issueCategoryRepository,
-            UserAccountRepository userAccountRepository,
-            IssueStatusHistoryRepository historyRepository,
-            IssueLocationRepository locationRepository
-    ) {
+    public CivicIssueService(CivicIssueRepository civicIssueRepository, IssueCategoryRepository issueCategoryRepository,
+                             UserAccountRepository userAccountRepository, IssueStatusHistoryRepository historyRepository,
+                             IssueLocationRepository locationRepository) {
         this.civicIssueRepository = civicIssueRepository;
         this.issueCategoryRepository = issueCategoryRepository;
         this.userAccountRepository = userAccountRepository;
@@ -46,7 +47,6 @@ public class CivicIssueService {
         IssueCategory category = issueCategoryRepository.findById(request.categoryId())
                 .filter(IssueCategory::isActive)
                 .orElseThrow(() -> new ResourceNotFoundException("The selected issue category was not found."));
-
         CivicIssue issue = civicIssueRepository.saveAndFlush(new CivicIssue(
                 request.title().trim(), request.description().trim(), category, reporter
         ));
@@ -69,30 +69,46 @@ public class CivicIssueService {
         return toResponse(issue);
     }
 
+    @Transactional(readOnly = true)
+    public IssuePageResponse searchMyIssues(String email, IssueStatus status, Long categoryId, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
+        if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
+        UserAccount reporter = findEnabledUser(email);
+
+        Specification<CivicIssue> specification = (root, query, criteriaBuilder) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            predicates.add(criteriaBuilder.equal(root.get("reporter").get("id"), reporter.getId()));
+            if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
+            if (categoryId != null) predicates.add(criteriaBuilder.equal(root.get("category").get("id"), categoryId));
+            return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+
+        Page<CivicIssue> result = civicIssueRepository.findAll(
+                specification, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        );
+        return new IssuePageResponse(
+                result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
+                result.isFirst(), result.isLast()
+        );
+    }
+
     public IssueResponse transitionStatus(String email, Long issueId, UpdateIssueStatusRequest request) {
         UserAccount actor = findEnabledUser(email);
-        if (actor.getRole() == UserRole.CITIZEN) {
-            throw new AccessDeniedException("Only authorized staff can update issue status.");
-        }
+        if (actor.getRole() == UserRole.CITIZEN) throw new AccessDeniedException("Only authorized staff can update issue status.");
         CivicIssue issue = civicIssueRepository.findById(issueId)
                 .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
         IssueStatus previous = issue.getStatus();
-        if (!isAllowedTransition(previous, request.status())) {
-            throw new InvalidStatusTransitionException(previous, request.status());
-        }
+        if (!isAllowedTransition(previous, request.status())) throw new InvalidStatusTransitionException(previous, request.status());
         issue.changeStatus(request.status());
         CivicIssue saved = civicIssueRepository.saveAndFlush(issue);
-        historyRepository.saveAndFlush(new IssueStatusHistory(
-                saved, actor, previous, request.status(), request.comment()
-        ));
+        historyRepository.saveAndFlush(new IssueStatusHistory(saved, actor, previous, request.status(), request.comment()));
         return toResponse(saved);
     }
 
     private void saveLocationIfProvided(CivicIssue issue, IssueLocationRequest request) {
         if (request == null) return;
-        locationRepository.saveAndFlush(new IssueLocation(
-                issue, request.latitude(), request.longitude(), request.address(), request.landmark()
-        ));
+        locationRepository.saveAndFlush(new IssueLocation(issue, request.latitude(), request.longitude(), request.address(), request.landmark()));
     }
 
     private boolean isAllowedTransition(IssueStatus current, IssueStatus next) {
@@ -112,13 +128,10 @@ public class CivicIssueService {
 
     private IssueResponse toResponse(CivicIssue issue) {
         IssueLocationResponse location = locationRepository.findByIssueId(issue.getId())
-                .map(value -> new IssueLocationResponse(
-                        value.getLatitude(), value.getLongitude(), value.getAddress(), value.getLandmark()
-                )).orElse(null);
-        return new IssueResponse(
-                issue.getId(), issue.getTitle(), issue.getDescription(), issue.getCategory().getId(),
+                .map(value -> new IssueLocationResponse(value.getLatitude(), value.getLongitude(), value.getAddress(), value.getLandmark()))
+                .orElse(null);
+        return new IssueResponse(issue.getId(), issue.getTitle(), issue.getDescription(), issue.getCategory().getId(),
                 issue.getCategory().getName(), issue.getReporter().getId(), issue.getStatus(), issue.getPriority(),
-                issue.getCreatedAt(), issue.getUpdatedAt(), location
-        );
+                issue.getCreatedAt(), issue.getUpdatedAt(), location);
     }
 }

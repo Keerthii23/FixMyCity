@@ -1,5 +1,7 @@
 package com.fixmycity.issue;
+
 import com.fixmycity.issue.dto.CreateIssueRequest;
+import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import jakarta.validation.Valid;
@@ -8,18 +10,46 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
-@RestController @RequestMapping("/api/v1/issues")
+
+@RestController
+@RequestMapping("/api/v1/issues")
 public class CivicIssueController {
- private final CivicIssueService service;
- public CivicIssueController(CivicIssueService service){this.service=service;}
- @GetMapping("/mine") public List<IssueResponse> getMyIssues(@AuthenticationPrincipal Jwt jwt){return service.getMyIssues(jwt.getSubject());}
- @GetMapping("/{issueId}") public IssueResponse getMyIssue(@AuthenticationPrincipal Jwt jwt,@PathVariable Long issueId){return service.getMyIssue(jwt.getSubject(),issueId);}
- @PatchMapping("/{issueId}/status")
- @PreAuthorize("hasAnyRole('EMPLOYEE','DEPARTMENT_ADMIN','SYSTEM_ADMIN')")
- public IssueResponse updateStatus(@AuthenticationPrincipal Jwt jwt,@PathVariable Long issueId,@Valid @RequestBody UpdateIssueStatusRequest request){
-  return service.transitionStatus(jwt.getSubject(),issueId,request);
- }
- @PostMapping @ResponseStatus(HttpStatus.CREATED)
- public IssueResponse createIssue(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody CreateIssueRequest request){return service.createIssue(jwt.getSubject(),request);}
+    private final CivicIssueService service;
+    public CivicIssueController(CivicIssueService service) { this.service = service; }
+
+    @GetMapping("/mine")
+    public List<IssueResponse> getMyIssues(@AuthenticationPrincipal Jwt jwt) {
+        return service.getMyIssues(jwt.getSubject());
+    }
+
+    @GetMapping("/mine/search")
+    public IssuePageResponse searchMyIssues(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) IssueStatus status,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return service.searchMyIssues(jwt.getSubject(), status, categoryId, page, size);
+    }
+
+    @GetMapping("/{issueId}")
+    public IssueResponse getMyIssue(@AuthenticationPrincipal Jwt jwt, @PathVariable Long issueId) {
+        return service.getMyIssue(jwt.getSubject(), issueId);
+    }
+
+    @PatchMapping("/{issueId}/status")
+    @PreAuthorize("hasAnyRole('EMPLOYEE','DEPARTMENT_ADMIN','SYSTEM_ADMIN')")
+    public IssueResponse updateStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable Long issueId,
+                                      @Valid @RequestBody UpdateIssueStatusRequest request) {
+        return service.transitionStatus(jwt.getSubject(), issueId, request);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public IssueResponse createIssue(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateIssueRequest request) {
+        return service.createIssue(jwt.getSubject(), request);
+    }
 }

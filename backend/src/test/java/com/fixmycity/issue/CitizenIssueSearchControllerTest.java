@@ -1,0 +1,74 @@
+package com.fixmycity.issue;
+
+import com.fixmycity.category.IssueCategory;
+import com.fixmycity.category.IssueCategoryRepository;
+import com.fixmycity.user.UserAccount;
+import com.fixmycity.user.UserAccountRepository;
+import com.fixmycity.user.UserRole;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class CitizenIssueSearchControllerTest {
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserAccountRepository users;
+    @Autowired private IssueCategoryRepository categories;
+    @Autowired private CivicIssueRepository issues;
+    @Autowired private PasswordEncoder encoder;
+
+    @Test
+    void paginatesOnlyTheAuthenticatedCitizensIssues() throws Exception {
+        UserAccount citizen = createCitizen("page-owner");
+        UserAccount other = createCitizen("page-other");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        issues.saveAndFlush(new CivicIssue("First report", "Description for the first report.", category, citizen));
+        issues.saveAndFlush(new CivicIssue("Second report", "Description for the second report.", category, citizen));
+        issues.saveAndFlush(new CivicIssue("Other report", "This report belongs to someone else.", category, other));
+
+        mockMvc.perform(get("/api/v1/issues/mine/search?page=0&size=1")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1));
+    }
+
+    @Test
+    void filtersIssuesByStatusAndCategory() throws Exception {
+        UserAccount citizen = createCitizen("filter-owner");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        issues.saveAndFlush(new CivicIssue("Open report", "An open report for filtering.", category, citizen));
+
+        mockMvc.perform(get("/api/v1/issues/mine/search?status=OPEN&categoryId=" + category.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("OPEN"));
+    }
+
+    @Test
+    void rejectsInvalidPageSizes() throws Exception {
+        UserAccount citizen = createCitizen("page-size");
+        mockMvc.perform(get("/api/v1/issues/mine/search?size=1000")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    private UserAccount createCitizen(String prefix) {
+        String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
+        return users.saveAndFlush(new UserAccount("Search Citizen", email, encoder.encode("Strong-Password-123!"), UserRole.CITIZEN));
+    }
+}
