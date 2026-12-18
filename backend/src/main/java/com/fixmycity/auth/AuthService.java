@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fixmycity.audit.AuditEventService;
 import com.fixmycity.auth.dto.AuthResponse;
 import com.fixmycity.auth.dto.LoginRequest;
 import com.fixmycity.auth.dto.RegisterRequest;
@@ -25,16 +26,19 @@ public class AuthService {
     private final UserAccountRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final AuditEventService auditEventService;
     private final long accessTokenTtlSeconds;
 
     public AuthService(
             UserAccountRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
+            AuditEventService auditEventService,
             @Value("${security.jwt.access-token-ttl:PT15M}") Duration accessTokenTtl) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.auditEventService = auditEventService;
         this.accessTokenTtlSeconds = accessTokenTtl.toSeconds();
     }
 
@@ -53,10 +57,11 @@ public class AuthService {
                 UserRole.CITIZEN
         );
         UserAccount saved = userRepository.saveAndFlush(account);
+        auditEventService.recordAccountRegistered(saved);
         return createResponse(saved);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         String email = normalizeEmail(request.email());
         UserAccount account = userRepository.findByEmailIgnoreCase(email)
@@ -65,6 +70,7 @@ public class AuthService {
         if (!account.isEnabled() || !passwordEncoder.matches(request.password(), account.getPasswordHash())) {
             throw new InvalidCredentialsException();
         }
+        auditEventService.recordLoginSucceeded(account);
         return createResponse(account);
     }
 

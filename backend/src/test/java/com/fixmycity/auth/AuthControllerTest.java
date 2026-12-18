@@ -2,6 +2,8 @@ package com.fixmycity.auth;
 
 import java.util.UUID;
 
+import com.fixmycity.audit.AuditAction;
+import com.fixmycity.audit.AuditEventRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -31,6 +33,9 @@ class AuthControllerTest {
     @Autowired
     private UserAccountRepository userRepository;
 
+    @Autowired
+    private AuditEventRepository auditEventRepository;
+
     @Test
     void registrationCreatesCitizenAndReturnsBearerToken() throws Exception {
         String email = uniqueEmail();
@@ -55,6 +60,8 @@ class AuthControllerTest {
         var saved = userRepository.findByEmailIgnoreCase(email).orElseThrow();
         assertThat(saved.getRole()).isEqualTo(UserRole.CITIZEN);
         assertThat(saved.getPasswordHash()).isNotEqualTo("Strong-Test-Password-123!");
+        assertThat(auditEventRepository.countByActor_IdAndAction(
+                saved.getId(), AuditAction.ACCOUNT_REGISTERED)).isEqualTo(1);
     }
 
     @Test
@@ -91,6 +98,10 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.role").value("CITIZEN"));
+
+        var saved = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        assertThat(auditEventRepository.countByActor_IdAndAction(
+                saved.getId(), AuditAction.LOGIN_SUCCEEDED)).isEqualTo(1);
     }
 
     @Test
