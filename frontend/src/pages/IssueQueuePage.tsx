@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { getAssignedIssueStatusHistory, updateIssueStatus, type CreatedIssue, type IssuePage, type IssueStatusHistoryEntry } from "../services/issueService";
+import { getAssignedIssueStatusHistory, getIssueAttachments, updateIssueStatus, uploadIssueAttachment, type CreatedIssue, type IssueAttachment, type IssuePage, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 type QueueRole = "EMPLOYEE" | "DEPARTMENT_ADMIN";
@@ -30,6 +30,11 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
   const [historyLoadingId, setHistoryLoadingId] = useState<number | null>(null);
   const [historyError, setHistoryError] = useState("");
+  const [attachmentsByIssue, setAttachmentsByIssue] = useState<Record<number, IssueAttachment[]>>({});
+  const [expandedEvidenceId, setExpandedEvidenceId] = useState<number | null>(null);
+  const [evidenceLoadingId, setEvidenceLoadingId] = useState<number | null>(null);
+  const [evidenceUploadingId, setEvidenceUploadingId] = useState<number | null>(null);
+  const [evidenceErrors, setEvidenceErrors] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (!accessToken || user?.role !== role) return;
@@ -77,6 +82,44 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
       setHistoryError(getApiErrorMessage(requestError));
     } finally {
       setHistoryLoadingId(null);
+    }
+  }
+
+  async function toggleEvidence(issueId: number) {
+    if (expandedEvidenceId === issueId) { setExpandedEvidenceId(null); return; }
+    setExpandedEvidenceId(issueId);
+    if (attachmentsByIssue[issueId] || evidenceLoadingId === issueId || !accessToken) return;
+    setEvidenceLoadingId(issueId);
+    setEvidenceErrors((current) => ({ ...current, [issueId]: "" }));
+    try {
+      const attachments = await getIssueAttachments(accessToken, issueId);
+      setAttachmentsByIssue((current) => ({ ...current, [issueId]: attachments }));
+    } catch (requestError) {
+      setEvidenceErrors((current) => ({ ...current, [issueId]: getApiErrorMessage(requestError) }));
+    } finally {
+      setEvidenceLoadingId((current) => current === issueId ? null : current);
+    }
+  }
+
+  async function handleEvidenceUpload(issueId: number, file: File) {
+    if (!accessToken || role !== "EMPLOYEE") return;
+    if (file.size > 5 * 1024 * 1024) {
+      setEvidenceErrors((current) => ({ ...current, [issueId]: "Evidence images must be 5 MB or smaller." }));
+      return;
+    }
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setEvidenceErrors((current) => ({ ...current, [issueId]: "Choose a PNG, JPEG, or WebP image." }));
+      return;
+    }
+    setEvidenceUploadingId(issueId);
+    setEvidenceErrors((current) => ({ ...current, [issueId]: "" }));
+    try {
+      const attachment = await uploadIssueAttachment(accessToken, issueId, file);
+      setAttachmentsByIssue((current) => ({ ...current, [issueId]: [...(current[issueId] ?? []), attachment] }));
+    } catch (requestError) {
+      setEvidenceErrors((current) => ({ ...current, [issueId]: getApiErrorMessage(requestError) }));
+    } finally {
+      setEvidenceUploadingId((current) => current === issueId ? null : current);
     }
   }
 
@@ -138,6 +181,28 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
                   <p className="issue-date">Reported {new Date(issue.createdAt).toLocaleDateString()}</p>
                   {role === "EMPLOYEE" && (
                     <>
+                      <button className="secondary-link" type="button" aria-expanded={expandedEvidenceId === issue.id}
+                        aria-controls={`issue-evidence-${issue.id}`} onClick={() => void toggleEvidence(issue.id)}>
+                        {expandedEvidenceId === issue.id ? "Hide evidence" : "View evidence"}
+                      </button>
+                      {expandedEvidenceId === issue.id && (
+                        <section id={`issue-evidence-${issue.id}`} aria-label={`Evidence for ${issue.title}`}>
+                          {evidenceLoadingId === issue.id && <p role="status">Loading evidence…</p>}
+                          {evidenceErrors[issue.id] && <p role="alert" className="form-error">{evidenceErrors[issue.id]}</p>}
+                          {attachmentsByIssue[issue.id]?.length === 0 && <p>No evidence files have been uploaded for this issue.</p>}
+                          {!!attachmentsByIssue[issue.id]?.length && <ul className="issue-history-list">
+                            {attachmentsByIssue[issue.id].map((attachment) => <li key={attachment.id}>
+                              <strong>{attachment.originalFileName}</strong>
+                              <p>{(attachment.fileSize / 1024).toFixed(1)} KB · {new Date(attachment.createdAt).toLocaleString()}</p>
+                            </li>)}
+                          </ul>}
+                          <label htmlFor={`evidence-upload-${issue.id}`}>Upload evidence for {issue.title} (PNG, JPEG, or WebP; max 5 MB)</label>
+                          <input id={`evidence-upload-${issue.id}`} type="file" accept="image/png,image/jpeg,image/webp"
+                            disabled={evidenceUploadingId === issue.id}
+                            onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void handleEvidenceUpload(issue.id, file); }} />
+                          {evidenceUploadingId === issue.id && <p role="status">Uploading evidence…</p>}
+                        </section>
+                      )}
                       <button className="secondary-link" type="button" aria-expanded={expandedHistoryId === issue.id}
                         onClick={() => void toggleHistory(issue.id)}>
                         {expandedHistoryId === issue.id ? "Hide status history" : "View status history"}

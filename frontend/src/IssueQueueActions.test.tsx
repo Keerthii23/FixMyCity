@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IssueQueuePage from "./pages/IssueQueuePage";
 import type { CreatedIssue, IssuePage } from "./services/issueService";
 
-const mocks = vi.hoisted(() => ({ updateIssueStatus: vi.fn(), getAssignedIssueStatusHistory: vi.fn() }));
+const mocks = vi.hoisted(() => ({ updateIssueStatus: vi.fn(), getAssignedIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), uploadIssueAttachment: vi.fn() }));
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
     accessToken: "staff-token",
@@ -50,6 +50,19 @@ describe("issue queue status actions", () => {
     await user.click(screen.getByRole("button", { name: "Hide status history" }));
     await user.click(screen.getByRole("button", { name: "View status history" }));
     expect(mocks.getAssignedIssueStatusHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets an assigned employee upload evidence to an issue", async () => {
+    mocks.getIssueAttachments.mockResolvedValue([]);
+    mocks.uploadIssueAttachment.mockResolvedValue({ id: 88, issueId: 77, uploadedById: 19, originalFileName: "resolution-photo.png", contentType: "image/png", fileSize: 1024, createdAt: "2026-12-18T12:00:00Z" });
+    const user = userEvent.setup();
+    render(pageWith(assignedIssue));
+    await user.click(await screen.findByRole("button", { name: "View evidence" }));
+    expect(await screen.findByText("No evidence files have been uploaded for this issue.")).toBeInTheDocument();
+    const file = new File(["valid image bytes"], "resolution-photo.png", { type: "image/png" });
+    await user.upload(screen.getByLabelText("Upload evidence for Broken street light (PNG, JPEG, or WebP; max 5 MB)"), file);
+    await waitFor(() => expect(mocks.uploadIssueAttachment).toHaveBeenCalledWith("staff-token", 77, file));
+    expect(await screen.findByText("resolution-photo.png")).toBeInTheDocument();
   });
 
   it("starts work on an assigned issue and refreshes its status", async () => {
