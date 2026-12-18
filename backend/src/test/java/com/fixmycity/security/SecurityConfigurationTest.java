@@ -30,9 +30,9 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    void applicationEndpointsAreDeniedUntilAuthenticationIsImplemented() throws Exception {
+    void applicationEndpointsRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/private-resource"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
