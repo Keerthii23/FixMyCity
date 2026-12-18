@@ -12,7 +12,7 @@ interface IssueQueuePageProps {
   title: string;
   emptyTitle: string;
   emptyDescription: string;
-  loadPage: (token: string, page: number, size: number, status?: string, priority?: string) => Promise<IssuePage<CreatedIssue>>;
+  loadPage: (token: string, page: number, size: number, status?: string, priority?: string, query?: string) => Promise<IssuePage<CreatedIssue>>;
 }
 
 function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }: IssueQueuePageProps) {
@@ -21,6 +21,8 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingIssueId, setUpdatingIssueId] = useState<number | null>(null);
@@ -34,12 +36,12 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
     let active = true;
     setLoading(true);
     setError("");
-    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter)
+    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined)
       .then((response) => { if (active) setResult(response); })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter]);
+  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter, searchQuery]);
 
 
   async function handleStatusUpdate(issue: CreatedIssue, nextStatus: "IN_PROGRESS" | "RESOLVED") {
@@ -92,6 +94,11 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
           </div>
         </div>
         <div className="dashboard-actions" aria-label={role === "EMPLOYEE" ? "Employee issue filters" : "Department issue filters"}>
+          <label>Search <input type="search" aria-label={role === "EMPLOYEE" ? "Search assigned issues" : "Search department issues"}
+            value={searchInput} maxLength={120} placeholder="Search title or description"
+            onChange={(event) => setSearchInput(event.target.value)} /></label>
+          <button className="secondary-link" type="button" disabled={searchInput.trim().length < 3 || searchInput.trim().length > 120}
+            onClick={() => { setSearchQuery(searchInput.trim()); setPage(0); }}>Search queue</button>
             <label>Status <select aria-label={`Filter ${role === "EMPLOYEE" ? "assigned" : "department"} issues by status`} value={statusFilter}
               onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }}>
               <option value="ALL">All statuses</option><option value="ASSIGNED">Assigned</option>
@@ -102,8 +109,8 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
               <option value="ALL">All priorities</option><option value="LOW">Low</option>
               <option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="URGENT">Urgent</option>
             </select></label>
-            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL"}
-              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setPage(0); }}>Clear filters</button>
+            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL" && !searchQuery}
+              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setSearchInput(""); setSearchQuery(""); setPage(0); }}>Clear filters</button>
         </div>
         {loading && <p role="status" className="history-message">Loading assigned issues…</p>}
         {error && <p role="alert" className="form-error">{error}</p>}

@@ -38,7 +38,7 @@ describe("department issue queue page", () => {
     expect(await screen.findByRole("heading", { name: "Overflowing public bin" })).toBeInTheDocument();
     expect(screen.getByText(/Assigned employee: Field Employee/)).toBeInTheDocument();
     expect(screen.getByText(/Department: Sanitation/)).toBeInTheDocument();
-    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10, undefined, undefined);
+    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10, undefined, undefined, undefined);
   });
 
   it("filters the department queue by status and priority", async () => {
@@ -49,9 +49,19 @@ describe("department issue queue page", () => {
     render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
     await screen.findByRole("heading", { name: "Department issue queue" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter department issues by status" }), "IN_PROGRESS");
-    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", undefined));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", undefined, undefined));
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter department issues by priority" }), "HIGH");
-    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", "HIGH"));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", "HIGH", undefined));
+  });
+
+  it("searches department issues by title or description", async () => {
+    vi.mocked(getDepartmentIssues).mockResolvedValue({ items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true });
+    const user = userEvent.setup();
+    render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Department issue queue" });
+    await user.type(screen.getByRole("searchbox", { name: "Search department issues" }), "blocked footpath");
+    await user.click(screen.getByRole("button", { name: "Search queue" }));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, undefined, undefined, "blocked footpath"));
   });
 
   it("shows an empty state for an unassigned department administrator", async () => {
