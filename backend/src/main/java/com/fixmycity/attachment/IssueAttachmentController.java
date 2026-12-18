@@ -39,7 +39,7 @@ public class IssueAttachmentController {
     public ResponseEntity<Resource> download(@PathVariable Long issueId, @PathVariable Long attachmentId,
             @AuthenticationPrincipal Jwt jwt) {
         IssueAttachmentService.DownloadedAttachment attachment =
-                attachmentService.download(attachmentId, jwt.getSubject());
+                attachmentService.download(issueId, attachmentId, jwt.getSubject());
         ContentDisposition disposition = ContentDisposition.attachment().filename(attachment.fileName()).build();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(attachment.contentType()))
