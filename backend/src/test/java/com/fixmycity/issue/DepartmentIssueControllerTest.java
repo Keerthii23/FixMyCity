@@ -87,6 +87,29 @@ class DepartmentIssueControllerTest {
     }
 
     @Test
+    void departmentQueueSearchMatchesTitleAndDescriptionWithinItsDepartment() throws Exception {
+        Department department = createDepartment();
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        admin.assignDepartment(department);
+        users.saveAndFlush(admin);
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue matching = new CivicIssue("Unique queue search marker", "A blocked civic footpath.", category, citizen);
+        matching.assignTo(employee);
+        issues.saveAndFlush(matching);
+        CivicIssue unrelated = new CivicIssue("Unrelated street repair", "No matching phrase.", category, citizen);
+        unrelated.assignTo(employee);
+        issues.saveAndFlush(unrelated);
+        mockMvc.perform(get("/api/v1/department/issues/mine").param("query", "unique queue")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(matching.getId()));
+    }
+
+    @Test
     void departmentAdminWithoutDepartmentReceivesEmptyQueue() throws Exception {
         UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
         mockMvc.perform(get("/api/v1/department/issues/mine")

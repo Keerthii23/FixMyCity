@@ -53,7 +53,7 @@ describe("employee assigned issues page", () => {
     expect(await screen.findByRole("heading", { name: "Damaged street light" })).toBeInTheDocument();
     expect(screen.getByText(/Department: Electrical/)).toBeInTheDocument();
     expect(screen.getByText("ASSIGNED")).toBeInTheDocument();
-    expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10, undefined, undefined);
+    expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10, undefined, undefined, undefined);
   });
 
   it("filters assigned issues by status and priority", async () => {
@@ -64,9 +64,19 @@ describe("employee assigned issues page", () => {
     render(<MemoryRouter><EmployeeIssuesPage /></MemoryRouter>);
     await screen.findByRole("heading", { name: "My assigned issues" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by status" }), "IN_PROGRESS");
-    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", undefined));
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", undefined, undefined));
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by priority" }), "HIGH");
-    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", "HIGH"));
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", "HIGH", undefined));
+  });
+
+  it("searches assigned issues by title or description", async () => {
+    vi.mocked(getEmployeeIssues).mockResolvedValue({ items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true });
+    const user = userEvent.setup();
+    render(<MemoryRouter><EmployeeIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "My assigned issues" });
+    await user.type(screen.getByRole("searchbox", { name: "Search assigned issues" }), "broken street light");
+    await user.click(screen.getByRole("button", { name: "Search queue" }));
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, undefined, undefined, "broken street light"));
   });
 
   it("shows an empty state when no issues are assigned", async () => {

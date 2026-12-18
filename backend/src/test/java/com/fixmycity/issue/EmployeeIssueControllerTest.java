@@ -84,6 +84,26 @@ class EmployeeIssueControllerTest {
     }
 
     @Test
+    void employeeQueueSearchMatchesTitleAndDescriptionWithinTheirAssignments() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue matching = new CivicIssue("Unique employee search marker", "A blocked civic footpath.", category, citizen);
+        matching.assignTo(employee);
+        issues.saveAndFlush(matching);
+        CivicIssue unrelated = new CivicIssue("Unrelated street repair", "No matching phrase.", category, citizen);
+        unrelated.assignTo(employee);
+        issues.saveAndFlush(unrelated);
+        mockMvc.perform(get("/api/v1/employee/issues/mine").param("query", "unique employee")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(matching.getId()));
+    }
+
+    @Test
     void citizenCannotAccessEmployeeIssueQueue() throws Exception {
         UserAccount citizen = createUser(UserRole.CITIZEN);
         mockMvc.perform(get("/api/v1/employee/issues/mine")

@@ -19,7 +19,8 @@ public class DepartmentIssueController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) IssueStatus status,
-            @RequestParam(required = false) IssuePriority priority) {
-        return civicIssueService.getDepartmentIssues(jwt.getSubject(), page, size, status, priority);
+            @RequestParam(required = false) IssuePriority priority,
+            @RequestParam(required = false) String query) {
+        return civicIssueService.getDepartmentIssues(jwt.getSubject(), page, size, status, priority, query);
     }
 }

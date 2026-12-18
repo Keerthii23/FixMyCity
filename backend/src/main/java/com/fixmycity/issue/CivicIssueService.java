@@ -187,18 +187,25 @@ public class CivicIssueService {
 
 
     @Transactional(readOnly = true)
-    public IssuePageResponse getAssignedIssues(String email, int page, int size, IssueStatus status, IssuePriority priority) {
+    public IssuePageResponse getAssignedIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, String query) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
+        String normalizedQuery = normalizeQueueQuery(query);
         UserAccount employee = findEnabledUser(email);
         if (employee.getRole() != UserRole.EMPLOYEE) {
             throw new AccessDeniedException("Only employees can view their assigned issue queue.");
         }
-        Specification<CivicIssue> specification = (root, query, criteriaBuilder) -> {
+        Specification<CivicIssue> specification = (root, criteriaQuery, criteriaBuilder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(criteriaBuilder.equal(root.get("assignedEmployee").get("id"), employee.getId()));
             if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
             if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern)));
+            }
             return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
         Page<CivicIssue> result = civicIssueRepository.findAll(specification,
@@ -210,9 +217,10 @@ public class CivicIssueService {
 
 
     @Transactional(readOnly = true)
-    public IssuePageResponse getDepartmentIssues(String email, int page, int size, IssueStatus status, IssuePriority priority) {
+    public IssuePageResponse getDepartmentIssues(String email, int page, int size, IssueStatus status, IssuePriority priority, String query) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
+        String normalizedQuery = normalizeQueueQuery(query);
         UserAccount administrator = findEnabledUser(email);
         if (administrator.getRole() != UserRole.DEPARTMENT_ADMIN) {
             throw new AccessDeniedException("Only department administrators can view the department issue queue.");
@@ -220,11 +228,17 @@ public class CivicIssueService {
         if (administrator.getDepartment() == null) {
             return new IssuePageResponse(List.of(), page, size, 0, 0, page == 0, true);
         }
-        Specification<CivicIssue> specification = (root, query, criteriaBuilder) -> {
+        Specification<CivicIssue> specification = (root, criteriaQuery, criteriaBuilder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(criteriaBuilder.equal(root.get("assignedDepartment").get("id"), administrator.getDepartment().getId()));
             if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
             if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern)));
+            }
             return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
         Page<CivicIssue> result = civicIssueRepository.findAll(specification,
@@ -277,6 +291,15 @@ public class CivicIssueService {
             case IN_PROGRESS -> next == IssueStatus.RESOLVED || next == IssueStatus.REJECTED;
             case RESOLVED, REJECTED -> false;
         };
+    }
+
+    private String normalizeQueueQuery(String query) {
+        if (query == null || query.isBlank()) return null;
+        String normalized = query.trim().replace("%", "").replace("_", "");
+        if (normalized.length() < 3 || normalized.length() > 120) {
+            throw new IllegalArgumentException("Queue search text must contain between 3 and 120 characters.");
+        }
+        return normalized.toLowerCase(Locale.ROOT);
     }
 
     private UserAccount findEnabledUser(String email) {
