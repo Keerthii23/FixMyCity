@@ -200,7 +200,8 @@ class DepartmentIssueControllerTest {
         CivicIssue older = new CivicIssue("Older queue report", "Submitted earlier.", category, citizen);
         older.assignTo(employee);
         older = issues.saveAndFlush(older);
-        try { Thread.sleep(5); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+        jdbcTemplate.update("update civic_issues set created_at = ? where id = ?",
+                java.sql.Timestamp.from(java.time.Instant.parse("2026-12-17T10:00:00Z")), older.getId());
         CivicIssue newer = new CivicIssue("Newer queue report", "Submitted later.", category, citizen);
         newer.assignTo(employee);
         newer = issues.saveAndFlush(newer);
