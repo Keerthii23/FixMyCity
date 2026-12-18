@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { getMyIssues } from "./services/issueService";
+import { searchMyIssues } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -12,29 +13,67 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ getMyIssues: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
+
+const issue = {
+  id: 12, title: "Blocked public drain", description: "The drain is blocked after heavy rain.",
+  categoryId: 4, categoryName: "Drainage and Sewage", reporterId: 7, status: "IN_REVIEW",
+  priority: "MEDIUM", createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z"
+};
+
+function issuePage(items: typeof issue[], page = 0, totalPages = 1) {
+  return { items, page, size: 10, totalElements: totalPages * 10, totalPages, first: page === 0, last: page === totalPages - 1 };
+}
 
 describe("citizen issue history page", () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
   it("renders the citizen's issues and their current statuses", async () => {
-    vi.mocked(getMyIssues).mockResolvedValue([{
-      id: 12, title: "Blocked public drain", description: "The drain is blocked after heavy rain.",
-      categoryId: 4, categoryName: "Drainage and Sewage", reporterId: 7, status: "IN_REVIEW",
-      priority: "MEDIUM", createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z"
-    }]);
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
     render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
 
     expect(await screen.findByRole("heading", { name: "Blocked public drain" })).toBeInTheDocument();
     expect(screen.getByText("IN REVIEW")).toBeInTheDocument();
     expect(screen.getByText(/Drainage and Sewage · #12/)).toBeInTheDocument();
-    expect(getMyIssues).toHaveBeenCalledWith("citizen-token");
+    expect(searchMyIssues).toHaveBeenCalledWith("citizen-token", { page: 0, size: 10 });
   });
 
   it("shows a helpful empty state when the citizen has no reports", async () => {
-    vi.mocked(getMyIssues).mockResolvedValue([]);
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([]));
     render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
     expect(await screen.findByRole("heading", { name: /no reports yet/i })).toBeInTheDocument();
+  });
+
+  it("applies status and priority filters and resets pagination", async () => {
+    vi.mocked(searchMyIssues)
+      .mockResolvedValueOnce(issuePage([issue], 1, 2))
+      .mockResolvedValueOnce(issuePage([{ ...issue, status: "RESOLVED", priority: "HIGH" }]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "RESOLVED");
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10, status: "RESOLVED"
+    }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by priority" }), "HIGH");
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10, status: "RESOLVED", priority: "HIGH"
+    }));
+  });
+
+  it("loads the next page and disables next on the last page", async () => {
+    vi.mocked(searchMyIssues)
+      .mockResolvedValueOnce(issuePage([issue], 0, 2))
+      .mockResolvedValueOnce(issuePage([{ ...issue, id: 13, title: "Second report" }], 1, 2));
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("heading", { name: "Second report" })).toBeInTheDocument();
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", { page: 1, size: 10 }));
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 });
