@@ -3,6 +3,7 @@ package com.fixmycity.issue;
 import com.fixmycity.category.IssueCategory;
 import com.fixmycity.category.IssueCategoryRepository;
 import com.fixmycity.user.UserAccount;
+import java.time.Instant;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,33 @@ class CitizenIssueSearchControllerTest {
     void rejectsInvalidPageSizes() throws Exception {
         UserAccount citizen = createCitizen("page-size");
         mockMvc.perform(get("/api/v1/issues/mine/search?size=1000")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+    }
+
+
+    @Test
+    void filtersIssuesByPriorityAndCreationTime() throws Exception {
+        UserAccount citizen = createCitizen("priority-filter");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        issues.saveAndFlush(new CivicIssue("Medium priority report", "A report for priority filtering.", category, citizen));
+
+        mockMvc.perform(get("/api/v1/issues/mine/search?priority=MEDIUM")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].priority").value("MEDIUM"));
+
+        mockMvc.perform(get("/api/v1/issues/mine/search?createdFrom=2099-01-01T00:00:00Z")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
+    void rejectsReversedCreationTimeRange() throws Exception {
+        UserAccount citizen = createCitizen("date-range");
+        mockMvc.perform(get("/api/v1/issues/mine/search?createdFrom=2030-01-02T00:00:00Z&createdTo=2030-01-01T00:00:00Z")
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
                 .andExpect(status().isBadRequest());
     }

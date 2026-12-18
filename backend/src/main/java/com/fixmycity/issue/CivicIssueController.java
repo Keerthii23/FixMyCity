@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -29,10 +30,13 @@ public class CivicIssueController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) IssueStatus status,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) IssuePriority priority,
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return service.searchMyIssues(jwt.getSubject(), status, categoryId, page, size);
+        return service.searchMyIssues(jwt.getSubject(), status, categoryId, priority, createdFrom, createdTo, page, size);
     }
 
     @GetMapping("/{issueId}")
