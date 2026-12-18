@@ -22,6 +22,12 @@ docker compose up -d mysql
 
 For a locally installed MySQL instance, create a database named fixmycity and configure DB_URL, DB_USERNAME, and DB_PASSWORD in your process environment.
 
+## Database migrations
+
+Flyway applies versioned SQL files from `src/main/resources/db/migration` in order. Applied migrations are recorded in Flyway's schema history table and are validated on application startup. Add a new migration with the next version number; never edit a migration that has already been applied to a shared database.
+
+Hibernate is configured with `ddl-auto: validate`. It checks that entity mappings match the migrated schema and does not create or modify application tables. Flyway clean is disabled in the normal application configuration.
+
 ## Run tests
 
 From the backend directory:
@@ -30,7 +36,7 @@ From the backend directory:
 mvn clean verify
 ```
 
-The test profile uses an isolated in-memory H2 database and does not require a running MySQL server.
+The test profile uses an isolated in-memory H2 database in MySQL compatibility mode. Flyway applies the same migration scripts used by the MySQL deployment, and Hibernate validates the resulting schema. No local MySQL server is required for tests.
 
 ## Run the API
 
@@ -45,5 +51,3 @@ The application listens on port 8080 by default. The health endpoint is:
 ```
 http://localhost:8080/actuator/health
 ```
-
-Database schema migrations and domain endpoints will be introduced in their respective feature changes. Hibernate schema generation is set to validate so application startup cannot silently create or modify production tables.
