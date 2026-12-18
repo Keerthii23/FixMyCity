@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { searchMyIssues } from "./services/issueService";
+import { getIssueCategories, searchMyIssues } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -13,7 +13,7 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
 
 const issue = {
@@ -27,7 +27,7 @@ function issuePage(items: typeof issue[], page = 0, totalPages = 1) {
 }
 
 describe("citizen issue history page", () => {
-  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });\n\n  it("filters citizen reports by category and clears the category selection", async () => {\n    vi.mocked(getIssueCategories).mockResolvedValue([\n      { id: 4, name: "Drainage and Sewage", slug: "drainage", description: "Drainage issues" },\n      { id: 5, name: "Road Damage", slug: "roads", description: "Road issues" }\n    ]);\n    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));\n    const user = userEvent.setup();\n    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);\n    await screen.findByRole("heading", { name: "Blocked public drain" });\n    await user.selectOptions(await screen.findByRole("combobox", { name: "Filter by category" }), "4");\n    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {\n      page: 0, size: 10, categoryId: 4\n    }));\n    await user.click(screen.getByRole("button", { name: "Clear filters" }));\n    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {\n      page: 0, size: 10\n    }));\n    expect(screen.getByRole("combobox", { name: "Filter by category" })).toHaveValue("ALL");\n  });
 
   it("renders the citizen's issues and their current statuses", async () => {
     vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
