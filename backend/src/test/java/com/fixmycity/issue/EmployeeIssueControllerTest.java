@@ -106,6 +106,31 @@ class EmployeeIssueControllerTest {
     }
 
     @Test
+    void employeeQueueCanBeFilteredByCategory() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        var activeCategories = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc();
+        IssueCategory selected = activeCategories.get(0);
+        IssueCategory other = activeCategories.stream().filter(value -> !value.getId().equals(selected.getId()))
+                .findFirst().orElseThrow();
+        CivicIssue matching = new CivicIssue("Selected category issue", "Matches category filter.", selected, citizen);
+        matching.assignTo(employee);
+        issues.saveAndFlush(matching);
+        CivicIssue excluded = new CivicIssue("Other category issue", "Must be excluded.", other, citizen);
+        excluded.assignTo(employee);
+        issues.saveAndFlush(excluded);
+
+        mockMvc.perform(get("/api/v1/employee/issues/mine").param("categoryId", selected.getId().toString())
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(matching.getId()))
+                .andExpect(jsonPath("$.items[0].categoryId").value(selected.getId()));
+    }
+
+    @Test
     void citizenCannotAccessEmployeeIssueQueue() throws Exception {
         UserAccount citizen = createUser(UserRole.CITIZEN);
         mockMvc.perform(get("/api/v1/employee/issues/mine")
