@@ -1,6 +1,8 @@
 package com.fixmycity.admin;
 
 import com.fixmycity.admin.dto.AdminDashboardOverview;
+import com.fixmycity.admin.dto.CategoryIssueCount;
+import java.util.List;
 import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.CivicIssueRepository;
 import com.fixmycity.issue.IssueStatus;
@@ -50,6 +52,22 @@ public class AdminDashboardService {
         long totalIssues = counts.values().stream().mapToLong(Long::longValue).sum();
         return new AdminDashboardOverview(totalIssues, userRepository.countByDepartment_Id(departmentId),
                 counts, "DEPARTMENT", departmentId, actor.getDepartment().getName(), Instant.now());
+    }
+
+    public List<CategoryIssueCount> getCategoryBreakdown(String authenticatedEmail) {
+        UserAccount actor = userRepository.findByEmailIgnoreCase(authenticatedEmail)
+                .filter(UserAccount::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("The authenticated user account was not found."));
+        List<Object[]> rows;
+        if (actor.getRole() == UserRole.SYSTEM_ADMIN) {
+            rows = issueRepository.countIssuesByCategory();
+        } else if (actor.getRole() == UserRole.DEPARTMENT_ADMIN) {
+            if (actor.getDepartment() == null) return List.of();
+            rows = issueRepository.countIssuesByCategoryForDepartment(actor.getDepartment().getId());
+        } else {
+            throw new AccessDeniedException("Only administrators can view dashboard metrics.");
+        }
+        return rows.stream().map(row -> new CategoryIssueCount((String) row[0], ((Number) row[1]).longValue())).toList();
     }
 
     private Map<IssueStatus, Long> emptyCounts() {

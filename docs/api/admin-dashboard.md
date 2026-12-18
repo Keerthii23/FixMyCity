@@ -10,3 +10,6 @@ DEPARTMENT_ADMIN users receive only:
 - Their department ID and name, with scope set to DEPARTMENT.
 
 A department administrator without a department assignment receives an empty overview with scope DEPARTMENT_UNASSIGNED. The service derives the administrator and department from the authenticated JWT subject; client-supplied department identifiers are not accepted.
+
+
+The administrator dashboard also exposes `GET /api/v1/admin/dashboard/category-breakdown`. System administrators receive system-wide counts grouped by category; department administrators receive counts only for issues assigned to their department. Users without an administrator role are denied access, and unassigned department administrators receive an empty list.

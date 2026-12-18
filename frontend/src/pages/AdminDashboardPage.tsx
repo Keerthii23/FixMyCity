@@ -2,19 +2,20 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { getAdminDashboard, type AdminDashboardOverview } from "../services/adminDashboardService";
+import { getAdminCategoryBreakdown, getAdminDashboard, type AdminDashboardOverview, type CategoryIssueCount } from "../services/adminDashboardService";
 
 function AdminDashboardPage() {
   const { user, accessToken } = useAuth();
   const [overview, setOverview] = useState<AdminDashboardOverview | null>(null);
+  const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryIssueCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!accessToken || !user || !["SYSTEM_ADMIN", "DEPARTMENT_ADMIN"].includes(user.role)) return;
     let active = true;
-    getAdminDashboard(accessToken)
-      .then((data) => { if (active) setOverview(data); })
+    Promise.all([getAdminDashboard(accessToken), getAdminCategoryBreakdown(accessToken)])
+      .then(([data, categories]) => { if (active) { setOverview(data); setCategoryBreakdown(categories); } })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -48,6 +49,14 @@ function AdminDashboardPage() {
                 <h2>{overview.totalAccounts}</h2>
               </article>
             </div>
+            <h2 className="section-title">Issues by category</h2>
+            {categoryBreakdown.length === 0 ? <p className="auth-copy">No categorized issues are available in this scope.</p> : (
+              <ul className="issue-list">
+                {categoryBreakdown.map((category) => <li className="issue-item" key={category.categoryName}>
+                  <span>{category.categoryName}</span><strong>{category.issueCount}</strong>
+                </li>)}
+              </ul>
+            )}
             <h2 className="section-title">Issues by status</h2>
             <ul className="issue-list">
               {Object.entries(overview.issuesByStatus).map(([status, count]) => (
