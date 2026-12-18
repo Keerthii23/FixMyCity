@@ -66,11 +66,11 @@ public class IssueAttachmentService {
     }
 
     @Transactional(readOnly = true)
-    public DownloadedAttachment download(Long attachmentId, String email) {
+    public DownloadedAttachment download(Long issueId, Long attachmentId, String email) {
         UserAccount actor = findEnabledUser(email);
-        IssueAttachment attachment = attachmentRepository.findById(attachmentId)
+        findAccessibleIssue(issueId, actor);
+        IssueAttachment attachment = attachmentRepository.findByIdAndIssue_Id(attachmentId, issueId)
                 .orElseThrow(() -> new ResourceNotFoundException("The requested attachment was not found."));
-        findAccessibleIssue(attachment.getIssue().getId(), actor);
         try {
             return new DownloadedAttachment(storage.load(attachment.getStorageKey()), attachment.getContentType(),
                     attachment.getOriginalFileName());
