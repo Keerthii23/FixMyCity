@@ -17,7 +17,9 @@ public class DepartmentIssueController {
     @GetMapping("/mine")
     public IssuePageResponse getDepartmentIssues(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return civicIssueService.getDepartmentIssues(jwt.getSubject(), page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) IssueStatus status,
+            @RequestParam(required = false) IssuePriority priority) {
+        return civicIssueService.getDepartmentIssues(jwt.getSubject(), page, size, status, priority);
     }
 }

@@ -9,3 +9,6 @@ Query parameters:
 - size: page size from 1 to 50, default 20.
 
 The service derives the department from the authenticated department administrator account. A department administrator without a department assignment receives an empty page. The query never accepts a department ID from the caller, preventing cross-department data access.
+
+
+The department queue supports optional `status` and `priority` query parameters on `GET /api/v1/department/issues/mine`. Filters are applied within the authenticated administrator's assigned department before pagination. The department workspace exposes matching status and priority controls and resets to the first page when a filter changes.

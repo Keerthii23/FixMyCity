@@ -12,13 +12,15 @@ interface IssueQueuePageProps {
   title: string;
   emptyTitle: string;
   emptyDescription: string;
-  loadPage: (token: string, page: number, size: number) => Promise<IssuePage<CreatedIssue>>;
+  loadPage: (token: string, page: number, size: number, status?: string, priority?: string) => Promise<IssuePage<CreatedIssue>>;
 }
 
 function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }: IssueQueuePageProps) {
   const { user, accessToken } = useAuth();
   const [result, setResult] = useState<IssuePage<CreatedIssue> | null>(null);
   const [page, setPage] = useState(0);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingIssueId, setUpdatingIssueId] = useState<number | null>(null);
@@ -32,12 +34,14 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
     let active = true;
     setLoading(true);
     setError("");
-    loadPage(accessToken, page, PAGE_SIZE)
+    (role === "DEPARTMENT_ADMIN"
+      ? loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter)
+      : loadPage(accessToken, page, PAGE_SIZE))
       .then((response) => { if (active) setResult(response); })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, user?.role, role, loadPage]);
+  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter]);
 
 
   async function handleStatusUpdate(issue: CreatedIssue, nextStatus: "IN_PROGRESS" | "RESOLVED") {
@@ -89,6 +93,22 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
             <p className="auth-copy">{result?.totalElements ?? 0} issue{result?.totalElements === 1 ? "" : "s"} in this queue.</p>
           </div>
         </div>
+        {role === "DEPARTMENT_ADMIN" && (
+          <div className="dashboard-actions" aria-label="Department issue filters">
+            <label>Status <select aria-label="Filter department issues by status" value={statusFilter}
+              onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }}>
+              <option value="ALL">All statuses</option><option value="ASSIGNED">Assigned</option>
+              <option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option><option value="REJECTED">Rejected</option>
+            </select></label>
+            <label>Priority <select aria-label="Filter department issues by priority" value={priorityFilter}
+              onChange={(event) => { setPriorityFilter(event.target.value); setPage(0); }}>
+              <option value="ALL">All priorities</option><option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="URGENT">Urgent</option>
+            </select></label>
+            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL"}
+              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setPage(0); }}>Clear filters</button>
+          </div>
+        )}
         {loading && <p role="status" className="history-message">Loading assigned issues…</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
         {!loading && !error && result?.items.length === 0 && (

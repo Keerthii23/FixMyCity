@@ -61,6 +61,32 @@ class DepartmentIssueControllerTest {
     }
 
     @Test
+    void departmentQueueCanBeFilteredByStatusAndPriority() throws Exception {
+        Department department = createDepartment();
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        admin.assignDepartment(department);
+        users.saveAndFlush(admin);
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue assigned = new CivicIssue("Assigned filter target", "Still awaiting work.", category, citizen);
+        assigned.assignTo(employee);
+        issues.saveAndFlush(assigned);
+        CivicIssue inProgress = new CivicIssue("In progress filter target", "Work has started.", category, citizen);
+        inProgress.assignTo(employee);
+        inProgress.changeStatus(IssueStatus.IN_PROGRESS);
+        issues.saveAndFlush(inProgress);
+
+        mockMvc.perform(get("/api/v1/department/issues/mine?status=ASSIGNED&priority=MEDIUM")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(assigned.getId()))
+                .andExpect(jsonPath("$.items[0].status").value("ASSIGNED"));
+    }
+
+    @Test
     void departmentAdminWithoutDepartmentReceivesEmptyQueue() throws Exception {
         UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
         mockMvc.perform(get("/api/v1/department/issues/mine")
