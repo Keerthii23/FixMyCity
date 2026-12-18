@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import IssueSlaIndicator from "../components/IssueSlaIndicator";
 import { getApiErrorMessage } from "../services/authService";
-import { addIssueComment, downloadIssueAttachment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueFeedbackStatus, type IssueStatusHistoryEntry } from "../services/issueService";
+import { addIssueComment, downloadIssueAttachment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback, updateIssueFeedback, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueFeedbackStatus, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 
@@ -42,6 +42,7 @@ function MyIssuesPage() {
   const [feedbackSubmittingId, setFeedbackSubmittingId] = useState<number | null>(null);
   const [feedbackErrors, setFeedbackErrors] = useState<Record<number, string>>({});
   const [feedbackDrafts, setFeedbackDrafts] = useState<Record<number, { rating: number; comment: string }>>({});
+  const [feedbackEditing, setFeedbackEditing] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     let active = true;
@@ -195,8 +196,12 @@ function MyIssuesPage() {
     setFeedbackSubmittingId(issueId);
     setFeedbackErrors((current) => ({ ...current, [issueId]: "" }));
     try {
-      const feedback = await submitIssueFeedback(accessToken, issueId, draft.rating, draft.comment.trim() || undefined);
+      const alreadySubmitted = feedbackByIssue[issueId]?.submitted ?? false;
+      const feedback = alreadySubmitted
+        ? await updateIssueFeedback(accessToken, issueId, draft.rating, draft.comment.trim() || undefined)
+        : await submitIssueFeedback(accessToken, issueId, draft.rating, draft.comment.trim() || undefined);
       setFeedbackByIssue((current) => ({ ...current, [issueId]: { submitted: true, feedback } }));
+      setFeedbackEditing((current) => ({ ...current, [issueId]: false }));
     } catch (requestError) {
       setFeedbackErrors((current) => ({ ...current, [issueId]: getApiErrorMessage(requestError) }));
     } finally {
@@ -322,9 +327,15 @@ function MyIssuesPage() {
                     {expandedFeedbackId === issue.id && <section id={"issue-feedback-" + issue.id} aria-label={"Resolution feedback for " + issue.title}>
                       {feedbackLoadingId === issue.id && <p role="status">Checking your feedback…</p>}
                       {feedbackErrors[issue.id] && <p role="alert" className="form-error">{feedbackErrors[issue.id]}</p>}
-                      {feedbackByIssue[issue.id]?.submitted && feedbackByIssue[issue.id].feedback ? (
-                        <div><p role="status">You rated this resolution {feedbackByIssue[issue.id].feedback!.rating} out of 5.</p>
+                      {feedbackByIssue[issue.id]?.submitted && feedbackByIssue[issue.id].feedback && !feedbackEditing[issue.id] ? (
+                        <div>
+                          <p role="status">You rated this resolution {feedbackByIssue[issue.id].feedback!.rating} out of 5.</p>
                           {feedbackByIssue[issue.id].feedback!.comment && <p>{feedbackByIssue[issue.id].feedback!.comment}</p>}
+                          <button className="secondary-link" type="button" onClick={() => {
+                            const saved = feedbackByIssue[issue.id].feedback!;
+                            setFeedbackDrafts((current) => ({ ...current, [issue.id]: { rating: saved.rating, comment: saved.comment ?? "" } }));
+                            setFeedbackEditing((current) => ({ ...current, [issue.id]: true }));
+                          }}>Edit feedback</button>
                         </div>
                       ) : feedbackByIssue[issue.id] && (
                         <form className="follow-up-form" onSubmit={(event) => { event.preventDefault(); void handleSubmitFeedback(issue.id); }}>
@@ -340,7 +351,7 @@ function MyIssuesPage() {
                             onChange={(event) => setFeedbackDrafts((current) => ({ ...current, [issue.id]: { rating: current[issue.id]?.rating ?? 5, comment: event.target.value } }))}
                             placeholder="Share your experience with the resolution." />
                           <button className="secondary-link" type="submit" disabled={feedbackSubmittingId === issue.id}>
-                            {feedbackSubmittingId === issue.id ? "Submitting…" : "Submit feedback"}
+                            {feedbackSubmittingId === issue.id ? "Saving…" : feedbackByIssue[issue.id]?.submitted ? "Save feedback changes" : "Submit feedback"}
                           </button>
                         </form>
                       )}
