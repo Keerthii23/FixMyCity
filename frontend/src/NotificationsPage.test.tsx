@@ -72,7 +72,7 @@ describe("notifications page", () => {
     await waitFor(() => expect(mocks.markNotificationRead).toHaveBeenCalledWith("test-token", 101));
     expect(await screen.findByText("Read")).toBeInTheDocument();
     expect(screen.getByText("0 unread notifications · 10 notifications in this view.")).toBeInTheDocument();
-    expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10, false);
+    expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10, false, undefined);
     expect(mocks.getUnreadNotificationCount).toHaveBeenCalledWith("test-token");
   });
 
@@ -96,9 +96,18 @@ describe("notifications page", () => {
     render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
     await screen.findByText("Issue update");
     await user.click(screen.getByRole("button", { name: "Show unread only" }));
-    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, true));
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, true, undefined));
     await user.click(screen.getByRole("button", { name: "Show all notifications" }));
-    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, false));
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, false, undefined));
+  });
+
+  it("filters notifications by type", async () => {
+    mocks.getNotifications.mockResolvedValue(notificationPage([unread]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
+    await screen.findByText("Issue update");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter notifications by type" }), "ISSUE_STATUS_CHANGED");
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, false, "ISSUE_STATUS_CHANGED"));
   });
 
   it("loads the next page and disables navigation at the last page", async () => {
@@ -112,7 +121,7 @@ describe("notifications page", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     expect(await screen.findByText("Second page update")).toBeInTheDocument();
-    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 1, 10, false));
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 1, 10, false, undefined));
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });

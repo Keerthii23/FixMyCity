@@ -128,6 +128,21 @@ class NotificationControllerTest {
     }
 
     @Test
+    void inboxCanBeFilteredByNotificationTypeAndKeepsRecipientIsolation() throws Exception {
+        UserAccount owner = createUser("notify-type-owner", UserRole.CITIZEN);
+        UserAccount other = createUser("notify-type-other", UserRole.CITIZEN);
+        Notification matching = notifications.saveAndFlush(new Notification(owner, null, NotificationType.ISSUE_STATUS_CHANGED, "Issue update", "Status changed."));
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL, "General notice", "General information."));
+        notifications.saveAndFlush(new Notification(other, null, NotificationType.ISSUE_STATUS_CHANGED, "Other update", "Private status change."));
+        mockMvc.perform(get("/api/v1/notifications/mine/page?type=ISSUE_STATUS_CHANGED&page=0&size=10")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(matching.getId()))
+                .andExpect(jsonPath("$.content[0].type").value("ISSUE_STATUS_CHANGED"));
+    }
+
+    @Test
     void unreadOnlyInboxFiltersReadItemsAndKeepsRecipientIsolation() throws Exception {
         UserAccount owner = createUser("notify-unread-owner", UserRole.CITIZEN);
         UserAccount other = createUser("notify-unread-other", UserRole.CITIZEN);

@@ -23,6 +23,7 @@ function NotificationsPage() {
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [typeFilter, setTypeFilter] = useState("ALL");
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -38,7 +39,7 @@ function NotificationsPage() {
     if (!accessToken) return;
     let active = true;
     setLoading(true);
-    getNotifications(accessToken, page, PAGE_SIZE, unreadOnly)
+    getNotifications(accessToken, page, PAGE_SIZE, unreadOnly, typeFilter === "ALL" ? undefined : typeFilter)
       .then((result: NotificationPage) => {
         if (!active) return;
         setNotifications(result.content);
@@ -50,7 +51,7 @@ function NotificationsPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, unreadOnly]);
+  }, [accessToken, page, unreadOnly, typeFilter]);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   const token = accessToken;
@@ -97,6 +98,11 @@ function NotificationsPage() {
             <p className="auth-copy">{unreadCount} unread notification{unreadCount === 1 ? "" : "s"} · {totalElements} notification{totalElements === 1 ? "" : "s"} in this view.</p>
           </div>
           <div className="dashboard-actions">
+            <label>Type <select aria-label="Filter notifications by type" value={typeFilter}
+              onChange={(event) => { setTypeFilter(event.target.value); setPage(0); }}>
+              <option value="ALL">All types</option><option value="ISSUE_STATUS_CHANGED">Issue status changes</option>
+              <option value="GENERAL">General</option>
+            </select></label>
             <button className="secondary-link" type="button" aria-pressed={unreadOnly}
               onClick={() => { setPage(0); setUnreadOnly((current) => !current); }}>
               {unreadOnly ? "Show all notifications" : "Show unread only"}

@@ -15,3 +15,6 @@ The paginated inbox accepts `unreadOnly=true` to return only unread notification
 
 
 `GET /api/v1/notifications/unread-count` returns the authenticated recipient's unread notification total as `{ unreadCount }`. The count is calculated in the database and excludes notifications belonging to other accounts. The inbox uses this count across all pages rather than estimating it from the currently displayed page.
+
+
+The paginated inbox accepts an optional `type` query parameter using a `NotificationType` enum value. The type filter can be combined with `unreadOnly=true`; both filters are applied within the authenticated recipient's inbox before pagination. The citizen UI provides an all-types, issue-status, or general filter.
