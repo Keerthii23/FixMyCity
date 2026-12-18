@@ -61,6 +61,31 @@ class CitizenIssueSearchControllerTest {
     }
 
     @Test
+    void similarIssueSuggestionsReturnOnlySafeFieldsForMatchingOpenReports() throws Exception {
+        UserAccount citizen = createCitizen("similar-search");
+        UserAccount other = createCitizen("similar-owner");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue matching = issues.saveAndFlush(new CivicIssue("Broken street light", "A lamp is broken near the crossing.", category, other));
+        issues.saveAndFlush(new CivicIssue("Pothole near crossing", "A large road hole.", category, other));
+        mockMvc.perform(get("/api/v1/issues/similar?categoryId=" + category.getId() + "&query=street%20light")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(matching.getId()))
+                .andExpect(jsonPath("$[0].title").value("Broken street light"))
+                .andExpect(jsonPath("$[0].description").doesNotExist())
+                .andExpect(jsonPath("$[0].reporterId").doesNotExist());
+    }
+
+    @Test
+    void similarIssueSuggestionsRequireMeaningfulSearchText() throws Exception {
+        UserAccount citizen = createCitizen("similar-short");
+        mockMvc.perform(get("/api/v1/issues/similar?categoryId=1&query=ab")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsInvalidPageSizes() throws Exception {
         UserAccount citizen = createCitizen("page-size");
         mockMvc.perform(get("/api/v1/issues/mine/search?size=1000")

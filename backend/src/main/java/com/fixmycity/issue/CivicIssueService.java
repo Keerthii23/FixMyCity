@@ -11,6 +11,7 @@ import com.fixmycity.issue.dto.IssueLocationResponse;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import com.fixmycity.issue.dto.SimilarIssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import com.fixmycity.notification.NotificationService;
 import com.fixmycity.user.UserAccount;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @Transactional
@@ -135,6 +137,28 @@ public class CivicIssueService {
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
                 result.isFirst(), result.isLast());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SimilarIssueResponse> findSimilarIssues(String email, Long categoryId, String query) {
+        findEnabledUser(email);
+        if (categoryId == null || categoryId < 1) throw new IllegalArgumentException("A valid categoryId is required.");
+        String normalized = query == null ? "" : query.trim().replace("%", "").replace("_", "");
+        if (normalized.length() < 3 || normalized.length() > 120) {
+            throw new IllegalArgumentException("Search text must contain between 3 and 120 characters.");
+        }
+        String pattern = "%" + normalized.toLowerCase(Locale.ROOT) + "%";
+        Specification<CivicIssue> specification = (root, criteriaQuery, criteriaBuilder) -> criteriaBuilder.and(
+                criteriaBuilder.equal(root.get("category").get("id"), categoryId),
+                root.get("status").in(IssueStatus.RESOLVED, IssueStatus.REJECTED).not(),
+                criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern)));
+        return civicIssueRepository.findAll(specification, PageRequest.of(0, 5,
+                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))))
+                .getContent().stream()
+                .map(issue -> new SimilarIssueResponse(issue.getId(), issue.getTitle(), issue.getStatus(), issue.getCreatedAt()))
+                .toList();
     }
 
     public IssueResponse transitionStatus(String email, Long issueId, UpdateIssueStatusRequest request) {

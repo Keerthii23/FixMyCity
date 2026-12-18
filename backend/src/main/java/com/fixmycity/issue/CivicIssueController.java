@@ -4,6 +4,7 @@ import com.fixmycity.issue.dto.CreateIssueRequest;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import com.fixmycity.issue.dto.SimilarIssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -38,6 +39,13 @@ public class CivicIssueController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return service.searchMyIssues(jwt.getSubject(), status, categoryId, priority, createdFrom, createdTo, page, size);
+    }
+
+    @GetMapping("/similar")
+    @PreAuthorize("hasRole('CITIZEN')")
+    public List<SimilarIssueResponse> findSimilarIssues(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam Long categoryId, @RequestParam String query) {
+        return service.findSimilarIssues(jwt.getSubject(), categoryId, query);
     }
 
     @GetMapping("/{issueId}")
