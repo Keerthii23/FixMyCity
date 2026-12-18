@@ -7,4 +7,6 @@ import java.util.List;
 public interface IssueCategoryRepository extends JpaRepository<IssueCategory, Long> {
 
     List<IssueCategory> findAllByActiveTrueOrderBySortOrderAscNameAsc();
+
+    java.util.Optional<IssueCategory> findBySlugIgnoreCaseAndActiveTrue(String slug);
 }
