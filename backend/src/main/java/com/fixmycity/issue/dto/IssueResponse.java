@@ -15,6 +15,7 @@ public record IssueResponse(
         IssueStatus status,
         IssuePriority priority,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        IssueLocationResponse location
 ) {
 }
