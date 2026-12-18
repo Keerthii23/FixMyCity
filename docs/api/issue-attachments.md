@@ -14,3 +14,6 @@ Configure UPLOAD_DIR to a persistent, private directory in production. The defau
 
 
 Attachment downloads are returned as forced attachments with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. These headers prevent browsers from interpreting uploaded bytes as active content and discourage caching of private evidence files.
+
+
+Assigned employees can also upload work/resolution evidence to issues assigned to their own account. Department administrators and system administrators retain their existing access. Uploads are limited to 5 MB and validated by image signature (PNG, JPEG, or WebP); an employee cannot attach files to another employee's issue.
