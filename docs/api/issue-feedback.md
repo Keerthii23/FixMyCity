@@ -19,3 +19,6 @@ Returns `{ "submitted": false, "feedback": null }` when the authenticated citize
 ## Update submitted feedback
 
 A citizen can revise the rating and comment they previously submitted for their own resolved issue with `PUT /api/v1/issues/{issueId}/feedback`. The request uses the same validation as feedback creation (`rating` 1–5 and an optional comment up to 1,000 characters). The issue must still be resolved, and the feedback must belong to the authenticated citizen. Other users and missing feedback records receive HTTP 404. The response retains the original `createdAt`; the persistence-managed `updatedAt` timestamp records the latest edit.
+
+
+The citizen issue-history page displays previously submitted feedback and provides an **Edit feedback** action. The form is prefilled from the saved rating and comment. Saving changes calls the owner-authorized `PUT` endpoint and refreshes the displayed feedback; the original feedback is not submitted as a second record.
