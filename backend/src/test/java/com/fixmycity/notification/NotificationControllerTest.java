@@ -81,6 +81,35 @@ class NotificationControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void paginatedInboxReturnsOnlyCurrentUsersNotificationsAndPageMetadata() throws Exception {
+        UserAccount owner = createUser("notify-page-owner", UserRole.CITIZEN);
+        UserAccount other = createUser("notify-page-other", UserRole.CITIZEN);
+
+        for (int index = 1; index <= 3; index++) {
+            notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL,
+                    "Notice " + index, "Notification page test " + index + "."));
+        }
+        notifications.saveAndFlush(new Notification(other, null, NotificationType.GENERAL,
+                "Other user's notice", "This notification must not appear in the owner's inbox."));
+
+        mockMvc.perform(get("/api/v1/notifications/mine/page?page=0&size=2")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.number").value(0))
+                .andExpect(jsonPath("$.size").value(2));
+
+        mockMvc.perform(get("/api/v1/notifications/mine/page?page=1&size=2")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.number").value(1));
+    }
+
     private UserAccount createUser(String prefix, UserRole role) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
         return users.saveAndFlush(new UserAccount("Notification User", email,
