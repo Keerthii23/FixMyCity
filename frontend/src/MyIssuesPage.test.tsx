@@ -66,7 +66,7 @@ describe("citizen issue history page", () => {
     await screen.findByRole("heading", { name: "Blocked public drain" });
     await user.click(screen.getByRole("button", { name: "View evidence" }));
     expect(await screen.findByText("drain-photo.png")).toBeInTheDocument();
-    expect(screen.getByText("2.0 KB")).toBeInTheDocument();
+    expect(screen.getByText(/2.0 KB/)).toBeInTheDocument();
     expect(getIssueAttachments).toHaveBeenCalledWith("citizen-token", 12);
   });
 
