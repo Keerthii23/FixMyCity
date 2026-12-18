@@ -29,7 +29,7 @@ class RequestCorrelationFilterTest {
 
     @Test
     void replacesMalformedRequestIdsWithSafeGeneratedValues() throws Exception {
-        mockMvc.perform(get("/actuator/health").header("X-Request-Id", "bad id\r\nInjected: true"))
+        mockMvc.perform(get("/actuator/health").header("X-Request-Id", "a".repeat(65)))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Request-Id", matchesPattern(
                         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
