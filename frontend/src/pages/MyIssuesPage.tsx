@@ -11,6 +11,8 @@ function MyIssuesPage() {
   const [issues, setIssues] = useState<CreatedIssue[]>([]);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [createdFrom, setCreatedFrom] = useState("");
+  const [createdTo, setCreatedTo] = useState("");
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
@@ -26,7 +28,9 @@ function MyIssuesPage() {
       page,
       size: PAGE_SIZE,
       ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
-      ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {})
+      ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {}),
+      ...(createdFrom ? { createdFrom: new Date(`${createdFrom}T00:00:00`).toISOString() } : {}),
+      ...(createdTo ? { createdTo: new Date(`${createdTo}T23:59:59.999`).toISOString() } : {})
     })
       .then((result) => {
         if (!active) return;
@@ -39,7 +43,7 @@ function MyIssuesPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, statusFilter, priorityFilter]);
+  }, [accessToken, page, statusFilter, priorityFilter, createdFrom, createdTo]);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
 
@@ -50,6 +54,24 @@ function MyIssuesPage() {
 
   function updatePriorityFilter(value: string) {
     setPriorityFilter(value);
+    setPage(0);
+  }
+
+  function updateCreatedFrom(value: string) {
+    setCreatedFrom(value);
+    setPage(0);
+  }
+
+  function updateCreatedTo(value: string) {
+    setCreatedTo(value);
+    setPage(0);
+  }
+
+  function clearFilters() {
+    setStatusFilter("ALL");
+    setPriorityFilter("ALL");
+    setCreatedFrom("");
+    setCreatedTo("");
     setPage(0);
   }
 
@@ -89,14 +111,27 @@ function MyIssuesPage() {
               <option value="URGENT">Urgent</option>
             </select>
           </label>
+          <label>
+            Submitted from
+            <input aria-label="Filter submitted from" type="date" value={createdFrom}
+              max={createdTo || undefined} onChange={(event) => updateCreatedFrom(event.target.value)} />
+          </label>
+          <label>
+            Submitted to
+            <input aria-label="Filter submitted to" type="date" value={createdTo}
+              min={createdFrom || undefined} onChange={(event) => updateCreatedTo(event.target.value)} />
+          </label>
+          <button className="secondary-link" type="button"
+            disabled={statusFilter === "ALL" && priorityFilter === "ALL" && !createdFrom && !createdTo}
+            onClick={clearFilters}>Clear filters</button>
           <span>{totalElements} report{totalElements === 1 ? "" : "s"}</span>
         </div>
         {loading && <p role="status" className="history-message">Loading your reports…</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
         {!loading && !error && issues.length === 0 && (
           <div className="empty-state">
-            <h2>{statusFilter === "ALL" && priorityFilter === "ALL" ? "No reports yet" : "No matching reports"}</h2>
-            <p>{statusFilter === "ALL" && priorityFilter === "ALL"
+            <h2>{statusFilter === "ALL" && priorityFilter === "ALL" && !createdFrom && !createdTo ? "No reports yet" : "No matching reports"}</h2>
+            <p>{statusFilter === "ALL" && priorityFilter === "ALL" && !createdFrom && !createdTo
               ? "When you report a civic issue, it will appear here."
               : "Try changing or clearing your filters to see more reports."}</p>
             <Link to="/issues/new">Create a report</Link>

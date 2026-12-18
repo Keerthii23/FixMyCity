@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -75,5 +75,33 @@ describe("citizen issue history page", () => {
     await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", { page: 1, size: 10 }));
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("applies an inclusive submitted date range and can clear all filters", async () => {
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "RESOLVED");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by priority" }), "HIGH");
+    fireEvent.change(screen.getByLabelText("Filter submitted from"), { target: { value: "2026-12-01" } });
+    fireEvent.change(screen.getByLabelText("Filter submitted to"), { target: { value: "2026-12-18" } });
+
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0,
+      size: 10,
+      status: "RESOLVED",
+      priority: "HIGH",
+      createdFrom: new Date("2026-12-01T00:00:00").toISOString(),
+      createdTo: new Date("2026-12-18T23:59:59.999").toISOString()
+    }));
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10
+    }));
+    expect(screen.getByLabelText("Filter submitted from")).toHaveValue("");
+    expect(screen.getByLabelText("Filter submitted to")).toHaveValue("");
   });
 });
