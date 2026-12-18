@@ -4,3 +4,6 @@ The employee queue accepts optional `status` and `priority` filters. Results rem
 
 
 Both employee and department issue queues support text search across issue titles and descriptions. Search text must contain 3–120 characters and is combined with the selected status and priority filters before pagination. Results remain scoped to the authenticated employee or department administrator.
+
+
+The queue filter bar includes a category selector populated from the public active-category catalog. Selecting a category resets pagination and combines the category with the existing status, priority, and text filters. Clearing filters restores all categories.
