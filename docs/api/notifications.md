@@ -1,8 +1,11 @@
 # Citizen notifications
 
 Authenticated users can manage their own notifications:
-- `GET /api/v1/notifications/mine` lists notifications newest first.
+- `GET /api/v1/notifications/mine` lists notifications newest first. This existing endpoint remains available for clients that need the complete list.
+- `GET /api/v1/notifications/mine/page?page=0&size=20` returns a paginated inbox. Page indexes are zero-based; the default page is `0`, the default size is `20`, and page sizes must be between `1` and `100`. The response includes the notification `content` and standard page metadata such as `totalElements`, `totalPages`, `number`, and `size`.
 - `PATCH /api/v1/notifications/{notificationId}/read` marks one notification as read.
 - `POST /api/v1/notifications/read-all` marks all unread notifications for the current account as read.
+
+The paginated endpoint sorts by creation time descending, using the notification ID as a stable tie-breaker. Both inbox endpoints scope results to the authenticated recipient.
 
 When staff changes an issue status, the reporter receives an `ISSUE_STATUS_CHANGED` notification. Queries and updates are scoped to the authenticated recipient; another user's notification is returned as not found.
