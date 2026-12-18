@@ -11,14 +11,25 @@ export interface NotificationItem {
   read: boolean;
 }
 
+export interface NotificationPage {
+  content: NotificationItem[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+}
+
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
   timeout: 10000
 });
 
-export async function getNotifications(token: string): Promise<NotificationItem[]> {
-  const response = await apiClient.get<NotificationItem[]>("/api/v1/notifications/mine", {
-    headers: { Authorization: `Bearer ${token}` }
+export async function getNotifications(token: string, page = 0, size = 10): Promise<NotificationPage> {
+  const response = await apiClient.get<NotificationPage>("/api/v1/notifications/mine/page", {
+    headers: { Authorization: `Bearer ${token}` },
+    params: { page, size }
   });
   return response.data;
 }
