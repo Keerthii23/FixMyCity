@@ -80,19 +80,20 @@ public class AdminDashboardService {
         UserAccount actor = userRepository.findByEmailIgnoreCase(authenticatedEmail)
                 .filter(UserAccount::isEnabled)
                 .orElseThrow(() -> new ResourceNotFoundException("The authenticated user account was not found."));
-        Object[] aggregate;
+        List<Object[]> aggregateRows;
         List<Object[]> ratings;
         if (actor.getRole() == UserRole.SYSTEM_ADMIN) {
-            aggregate = feedbackRepository.summarizeAllFeedback();
+            aggregateRows = feedbackRepository.summarizeAllFeedback();
             ratings = feedbackRepository.countAllFeedbackByRating();
         } else if (actor.getRole() == UserRole.DEPARTMENT_ADMIN) {
             if (actor.getDepartment() == null) return emptyFeedbackSummary();
             Long departmentId = actor.getDepartment().getId();
-            aggregate = feedbackRepository.summarizeFeedbackForDepartment(departmentId);
+            aggregateRows = feedbackRepository.summarizeFeedbackForDepartment(departmentId);
             ratings = feedbackRepository.countFeedbackByRatingForDepartment(departmentId);
         } else {
             throw new AccessDeniedException("Only administrators can view feedback metrics.");
         }
+        Object[] aggregate = aggregateRows.get(0);
         long total = ((Number) aggregate[0]).longValue();
         double average = aggregate[1] == null ? 0.0 : ((Number) aggregate[1]).doubleValue();
         Map<Integer, Long> ratingCounts = new LinkedHashMap<>();

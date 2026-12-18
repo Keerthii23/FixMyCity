@@ -10,13 +10,13 @@ public interface IssueFeedbackRepository extends JpaRepository<IssueFeedback, Lo
     java.util.Optional<IssueFeedback> findByIssueId(Long issueId);
 
     @Query("select count(feedback), avg(feedback.rating) from IssueFeedback feedback")
-    Object[] summarizeAllFeedback();
+    List<Object[]> summarizeAllFeedback();
 
     @Query("select feedback.rating, count(feedback) from IssueFeedback feedback group by feedback.rating")
     List<Object[]> countAllFeedbackByRating();
 
     @Query("select count(feedback), avg(feedback.rating) from IssueFeedback feedback where feedback.issue.assignedDepartment.id = :departmentId")
-    Object[] summarizeFeedbackForDepartment(@Param("departmentId") Long departmentId);
+    List<Object[]> summarizeFeedbackForDepartment(@Param("departmentId") Long departmentId);
 
     @Query("select feedback.rating, count(feedback) from IssueFeedback feedback where feedback.issue.assignedDepartment.id = :departmentId group by feedback.rating")
     List<Object[]> countFeedbackByRatingForDepartment(@Param("departmentId") Long departmentId);
