@@ -10,6 +10,7 @@ export interface CreatedIssue {
   reporterId: number; assignedEmployeeId?: number | null; assignedEmployeeName?: string | null;
   assignedDepartmentId?: number | null; assignedDepartmentName?: string | null;
   status: string; priority: string; createdAt: string; updatedAt: string;
+  slaDueAt?: string | null; slaBreached?: boolean;
   location?: IssueLocationPayload;
 }
 const apiClient = axios.create({
