@@ -18,3 +18,8 @@ The administrator dashboard also exposes `GET /api/v1/admin/dashboard/category-b
 ## GET /api/v1/admin/dashboard/feedback-summary
 
 Returns the number of citizen feedback responses, the average rating rounded to two decimal places, and counts for each rating from 1 to 5. System administrators receive system-wide metrics. Department administrators receive metrics only for issues assigned to their department; an administrator without a department receives zero counts. Citizen accounts are denied access.
+
+
+## Account totals by role
+
+The `GET /api/v1/admin/dashboard/overview` response includes `accountsByRole`, a map from each user role to its account count. For system administrators, counts cover the whole platform. For department administrators, counts include only accounts assigned to their department. An administrator without a department receives zero counts for every role. The existing `totalAccounts` field remains unchanged.
