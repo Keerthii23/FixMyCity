@@ -5,6 +5,7 @@ import MyIssuesPage from "./pages/MyIssuesPage";
 import RegisterPage from "./pages/RegisterPage";
 import ReportIssuePage from "./pages/ReportIssuePage";
 import ProfilePage from "./pages/ProfilePage";
+import NotificationsPage from "./pages/NotificationsPage";
 
 function LandingPage() {
   return (
@@ -37,6 +38,7 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/notifications" element={<NotificationsPage />} />
       <Route path="/issues/new" element={<ReportIssuePage />} />
       <Route path="/issues/mine" element={<MyIssuesPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
