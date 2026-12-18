@@ -1,0 +1,50 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import DepartmentIssuesPage from "./pages/DepartmentIssuesPage";
+import { getDepartmentIssues } from "./services/issueService";
+
+vi.mock("./context/AuthContext", () => ({
+  useAuth: () => ({
+    accessToken: "department-token",
+    user: { id: 23, fullName: "Department Admin", email: "admin@example.test", role: "DEPARTMENT_ADMIN" },
+    updateUser: vi.fn(),
+    signOut: vi.fn(),
+    authenticate: vi.fn()
+  })
+}));
+vi.mock("./services/issueService", () => ({ getDepartmentIssues: vi.fn() }));
+vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load department issues." }));
+
+describe("department issue queue page", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
+
+  it("loads only the authenticated department's issue queue", async () => {
+    vi.mocked(getDepartmentIssues).mockResolvedValue({
+      items: [{
+        id: 91, title: "Overflowing public bin", description: "Waste bin is overflowing.",
+        categoryId: 2, categoryName: "Waste Management", reporterId: 7,
+        assignedEmployeeId: 19, assignedEmployeeName: "Field Employee",
+        assignedDepartmentId: 5, assignedDepartmentName: "Sanitation",
+        status: "ASSIGNED", priority: "MEDIUM",
+        createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z"
+      }],
+      page: 0, size: 10, totalElements: 1, totalPages: 1, first: true, last: true
+    });
+    render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
+
+    expect(await screen.findByRole("heading", { name: "Overflowing public bin" })).toBeInTheDocument();
+    expect(screen.getByText(/Assigned employee: Field Employee/)).toBeInTheDocument();
+    expect(screen.getByText(/Department: Sanitation/)).toBeInTheDocument();
+    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10);
+  });
+
+  it("shows an empty state for an unassigned department administrator", async () => {
+    vi.mocked(getDepartmentIssues).mockResolvedValue({
+      items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true
+    });
+    render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: /no department issues/i })).toBeInTheDocument();
+  });
+});

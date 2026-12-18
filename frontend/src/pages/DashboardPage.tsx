@@ -18,6 +18,7 @@ function DashboardPage() {
           <Link className="secondary-link" to="/profile">Edit profile</Link>
           <Link className="secondary-link" to="/notifications">Notifications</Link>
           {user.role === "EMPLOYEE" && <Link className="secondary-link" to="/employee/issues">My assigned issues</Link>}
+          {user.role === "DEPARTMENT_ADMIN" && <Link className="secondary-link" to="/department/issues">Department issue queue</Link>}
         </div>
         <button className="secondary-link signout-button" type="button" onClick={signOut}>Sign out</button>
       </section>
