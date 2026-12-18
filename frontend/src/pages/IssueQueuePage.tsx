@@ -13,7 +13,7 @@ interface IssueQueuePageProps {
   title: string;
   emptyTitle: string;
   emptyDescription: string;
-  loadPage: (token: string, page: number, size: number, status?: string, priority?: string, query?: string, categoryId?: number) => Promise<IssuePage<CreatedIssue>>;
+  loadPage: (token: string, page: number, size: number, status?: string, priority?: string, query?: string, categoryId?: number, oldestFirst?: boolean) => Promise<IssuePage<CreatedIssue>>;
 }
 
 function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }: IssueQueuePageProps) {
@@ -23,6 +23,7 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [sortOrder, setSortOrder] = useState("NEWEST");
   const [categories, setCategories] = useState<IssueCategory[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -52,12 +53,12 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
     let active = true;
     setLoading(true);
     setError("");
-    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined, categoryFilter === "ALL" ? undefined : Number(categoryFilter))
+    loadPage(accessToken, page, PAGE_SIZE, statusFilter === "ALL" ? undefined : statusFilter, priorityFilter === "ALL" ? undefined : priorityFilter, searchQuery || undefined, categoryFilter === "ALL" ? undefined : Number(categoryFilter), sortOrder === "OLDEST" ? true : undefined)
       .then((response) => { if (active) setResult(response); })
       .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter, searchQuery, categoryFilter]);
+  }, [accessToken, page, user?.role, role, loadPage, statusFilter, priorityFilter, searchQuery, categoryFilter, sortOrder]);
 
 
   async function handleStatusUpdate(issue: CreatedIssue, nextStatus: "IN_PROGRESS" | "RESOLVED") {
@@ -168,8 +169,13 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
               <option value="ALL">All categories</option>
               {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select></label>
-            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !searchQuery}
-              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setCategoryFilter("ALL"); setSearchInput(""); setSearchQuery(""); setPage(0); }}>Clear filters</button>
+            <label>Sort by age <select aria-label="Sort issues by age" value={sortOrder}
+              onChange={(event) => { setSortOrder(event.target.value); setPage(0); }}>
+              <option value="NEWEST">Newest first</option>
+              <option value="OLDEST">Oldest first</option>
+            </select></label>
+            <button className="secondary-link" type="button" disabled={statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && sortOrder === "NEWEST" && !searchQuery}
+              onClick={() => { setStatusFilter("ALL"); setPriorityFilter("ALL"); setCategoryFilter("ALL"); setSortOrder("NEWEST"); setSearchInput(""); setSearchQuery(""); setPage(0); }}>Clear filters</button>
         </div>
         {loading && <p role="status" className="history-message">Loading assigned issues…</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
