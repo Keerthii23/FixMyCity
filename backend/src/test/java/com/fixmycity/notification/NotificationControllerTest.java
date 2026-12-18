@@ -110,6 +110,24 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.number").value(1));
     }
 
+    @Test
+    void unreadOnlyInboxFiltersReadItemsAndKeepsRecipientIsolation() throws Exception {
+        UserAccount owner = createUser("notify-unread-owner", UserRole.CITIZEN);
+        UserAccount other = createUser("notify-unread-other", UserRole.CITIZEN);
+        Notification unreadItem = notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL, "Unread notice", "Needs attention."));
+        Notification readItem = notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL, "Read notice", "Already handled."));
+        readItem.markRead();
+        notifications.saveAndFlush(readItem);
+        notifications.saveAndFlush(new Notification(other, null, NotificationType.GENERAL, "Other unread notice", "Must remain private."));
+        mockMvc.perform(get("/api/v1/notifications/mine/page?unreadOnly=true&page=0&size=10")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(unreadItem.getId()))
+                .andExpect(jsonPath("$.content[0].read").value(false))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
     private UserAccount createUser(String prefix, UserRole role) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
         return users.saveAndFlush(new UserAccount("Notification User", email,

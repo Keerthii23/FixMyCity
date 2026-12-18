@@ -9,3 +9,6 @@ Authenticated users can manage their own notifications:
 The paginated endpoint sorts by creation time descending, using the notification ID as a stable tie-breaker. Both inbox endpoints scope results to the authenticated recipient.
 
 When staff changes an issue status, the reporter receives an `ISSUE_STATUS_CHANGED` notification. Queries and updates are scoped to the authenticated recipient; another user's notification is returned as not found.
+
+
+The paginated inbox accepts `unreadOnly=true` to return only unread notifications while retaining recipient scoping, sort order, and page metadata. Omitting the parameter (or setting it to `false`) preserves the complete inbox. The citizen notifications page exposes a toggle for this filter.

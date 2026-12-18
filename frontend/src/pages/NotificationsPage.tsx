@@ -21,12 +21,13 @@ function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
 
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
     setLoading(true);
-    getNotifications(accessToken, page, PAGE_SIZE)
+    getNotifications(accessToken, page, PAGE_SIZE, unreadOnly)
       .then((result: NotificationPage) => {
         if (!active) return;
         setNotifications(result.content);
@@ -38,7 +39,7 @@ function NotificationsPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken, page]);
+  }, [accessToken, page, unreadOnly]);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   const token = accessToken;
@@ -78,6 +79,10 @@ function NotificationsPage() {
             <p className="auth-copy">{unreadCount} unread on this page · {totalElements} total notification{totalElements === 1 ? "" : "s"}.</p>
           </div>
           <div className="dashboard-actions">
+            <button className="secondary-link" type="button" aria-pressed={unreadOnly}
+              onClick={() => { setPage(0); setUnreadOnly((current) => !current); }}>
+              {unreadOnly ? "Show all notifications" : "Show unread only"}
+            </button>
             <button className="secondary-link" type="button" onClick={handleMarkAllRead}
               disabled={unreadCount === 0 || updating}>
               {updating ? "Updating…" : "Mark all as read"}

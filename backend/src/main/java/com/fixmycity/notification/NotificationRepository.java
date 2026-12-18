@@ -12,6 +12,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     Page<Notification> findAllByRecipientId(Long recipientId, Pageable pageable);
 
+    Page<Notification> findAllByRecipientIdAndReadAtIsNull(Long recipientId, Pageable pageable);
+
     List<Notification> findAllByRecipientIdAndReadAtIsNull(Long recipientId);
 
     Optional<Notification> findByIdAndRecipientId(Long id, Long recipientId);

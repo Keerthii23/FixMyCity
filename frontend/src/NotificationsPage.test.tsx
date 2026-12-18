@@ -70,7 +70,7 @@ describe("notifications page", () => {
     await waitFor(() => expect(mocks.markNotificationRead).toHaveBeenCalledWith("test-token", 101));
     expect(await screen.findByText("Read")).toBeInTheDocument();
     expect(screen.getByText("0 unread on this page · 10 total notifications.")).toBeInTheDocument();
-    expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10);
+    expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10, false);
   });
 
   it("marks all notifications on the current page as read in one request", async () => {
@@ -87,6 +87,17 @@ describe("notifications page", () => {
     expect(screen.queryByRole("button", { name: /mark as read/i })).not.toBeInTheDocument();
   });
 
+  it("filters to unread notifications and can restore the full inbox", async () => {
+    mocks.getNotifications.mockResolvedValue(notificationPage([unread]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
+    await screen.findByText("Issue update");
+    await user.click(screen.getByRole("button", { name: "Show unread only" }));
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, true));
+    await user.click(screen.getByRole("button", { name: "Show all notifications" }));
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 0, 10, false));
+  });
+
   it("loads the next page and disables navigation at the last page", async () => {
     mocks.getNotifications
       .mockResolvedValueOnce(notificationPage([unread], 0, 2))
@@ -98,7 +109,7 @@ describe("notifications page", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     expect(await screen.findByText("Second page update")).toBeInTheDocument();
-    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 1, 10));
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 1, 10, false));
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
