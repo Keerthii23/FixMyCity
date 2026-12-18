@@ -36,6 +36,7 @@ public class UserAccount {
     @PreUpdate void onUpdate() { updatedAt = Instant.now(); }
     public void assignDepartment(Department department) { this.department = department; }
     public void updateFullName(String fullName) { this.fullName = fullName; }
+    public void updatePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }

@@ -1,6 +1,8 @@
 package com.fixmycity.user;
 
 import com.fixmycity.user.dto.CurrentUserResponse;
+import com.fixmycity.user.dto.ChangePasswordRequest;
+import org.springframework.http.HttpStatus;
 import com.fixmycity.user.dto.UpdateProfileRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,6 +20,12 @@ public class CurrentUserController {
     public CurrentUserResponse getCurrentUser(@AuthenticationPrincipal Jwt jwt) {
         return currentUserService.getCurrentUser(jwt.getSubject());
     }
+    @PatchMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
+        currentUserService.changePassword(jwt.getSubject(), request);
+    }
+
     @PatchMapping("/me")
     public CurrentUserResponse updateCurrentUser(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateProfileRequest request) {

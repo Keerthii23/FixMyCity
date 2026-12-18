@@ -59,6 +59,44 @@ class CurrentUserControllerTest {
     }
 
     @Test
+    void userCanChangePasswordWithTheirCurrentPasswordAndChangeIsAudited() throws Exception {
+        UserAccount account = createUser();
+        String oldHash = account.getPasswordHash();
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .with(jwt().jwt(token -> token.subject(account.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Strong-Password-123!\",\"newPassword\":\"New-Strong-Password-456!\"}"))
+                .andExpect(status().isNoContent());
+        UserAccount updated = userRepository.findById(account.getId()).orElseThrow();
+        assertThat(updated.getPasswordHash()).isNotEqualTo(oldHash);
+        assertThat(passwordEncoder.matches("New-Strong-Password-456!", updated.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("Strong-Password-123!", updated.getPasswordHash())).isFalse();
+        assertThat(auditEvents.countByActor_IdAndAction(account.getId(), AuditAction.PASSWORD_CHANGED)).isEqualTo(1);
+    }
+
+    @Test
+    void passwordChangeRejectsAnIncorrectCurrentPassword() throws Exception {
+        UserAccount account = createUser();
+        String oldHash = account.getPasswordHash();
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .with(jwt().jwt(token -> token.subject(account.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Wrong-Password-123!\",\"newPassword\":\"New-Strong-Password-456!\"}"))
+                .andExpect(status().isUnauthorized());
+        assertThat(userRepository.findById(account.getId()).orElseThrow().getPasswordHash()).isEqualTo(oldHash);
+    }
+
+    @Test
+    void passwordChangeRejectsWeakNewPasswords() throws Exception {
+        UserAccount account = createUser();
+        mockMvc.perform(patch("/api/v1/users/me/password")
+                        .with(jwt().jwt(token -> token.subject(account.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Strong-Password-123!\",\"newPassword\":\"short\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void profileUpdateRejectsBlankOrTooShortNames() throws Exception {
         UserAccount account = createUser();
         mockMvc.perform(patch("/api/v1/users/me")
