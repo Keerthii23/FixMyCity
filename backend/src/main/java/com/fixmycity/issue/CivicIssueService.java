@@ -36,7 +36,8 @@ public class CivicIssueService {
 
     public CivicIssueService(CivicIssueRepository civicIssueRepository, IssueCategoryRepository issueCategoryRepository,
                              UserAccountRepository userAccountRepository, IssueStatusHistoryRepository historyRepository,
-                             IssueLocationRepository locationRepository) {
+                             IssueLocationRepository locationRepository,
+                             NotificationService notificationService) {
         this.civicIssueRepository = civicIssueRepository;
         this.issueCategoryRepository = issueCategoryRepository;
         this.userAccountRepository = userAccountRepository;
