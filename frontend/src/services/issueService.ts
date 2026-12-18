@@ -87,6 +87,13 @@ export async function uploadIssueAttachment(
 
 export interface IssueStatusHistoryEntry { id: number; previousStatus: string | null; newStatus: string; comment: string; changedByName: string; changedAt: string; }
 
+export async function getAssignedIssueStatusHistory(token: string, issueId: number): Promise<IssueStatusHistoryEntry[]> {
+  const response = await apiClient.get<IssueStatusHistoryEntry[]>(`/api/v1/employee/issues/${issueId}/history`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
 export async function getMyIssueStatusHistory(token: string, issueId: number): Promise<IssueStatusHistoryEntry[]> {
   const response = await apiClient.get<IssueStatusHistoryEntry[]>("/api/v1/issues/" + issueId + "/history", { headers: { Authorization: "Bearer " + token } });
   return response.data;

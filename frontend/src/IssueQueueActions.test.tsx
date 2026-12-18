@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IssueQueuePage from "./pages/IssueQueuePage";
 import type { CreatedIssue, IssuePage } from "./services/issueService";
 
-const mocks = vi.hoisted(() => ({ updateIssueStatus: vi.fn() }));
+const mocks = vi.hoisted(() => ({ updateIssueStatus: vi.fn(), getAssignedIssueStatusHistory: vi.fn() }));
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
     accessToken: "staff-token",
@@ -15,7 +15,7 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ updateIssueStatus: mocks.updateIssueStatus }));
+vi.mock("./services/issueService", () => ({ updateIssueStatus: mocks.updateIssueStatus, getAssignedIssueStatusHistory: mocks.getAssignedIssueStatusHistory }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to update issue status." }));
 
 const assignedIssue: CreatedIssue = {
@@ -37,6 +37,20 @@ function pageWith(issue: CreatedIssue) {
 describe("issue queue status actions", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
+
+  it("loads an assigned issue timeline on demand and reuses the cached result", async () => {
+    mocks.getAssignedIssueStatusHistory.mockResolvedValue([
+      { id: 1, previousStatus: "ASSIGNED", newStatus: "IN_PROGRESS", comment: "Work started.", changedByName: "Staff Member", changedAt: "2026-12-18T09:00:00Z" }
+    ]);
+    const user = userEvent.setup();
+    render(pageWith(assignedIssue));
+    await user.click(await screen.findByRole("button", { name: "View status history" }));
+    expect(await screen.findByText("ASSIGNED → IN PROGRESS")).toBeInTheDocument();
+    expect(mocks.getAssignedIssueStatusHistory).toHaveBeenCalledWith("staff-token", 77);
+    await user.click(screen.getByRole("button", { name: "Hide status history" }));
+    await user.click(screen.getByRole("button", { name: "View status history" }));
+    expect(mocks.getAssignedIssueStatusHistory).toHaveBeenCalledTimes(1);
+  });
 
   it("starts work on an assigned issue and refreshes its status", async () => {
     mocks.updateIssueStatus.mockResolvedValue({ ...assignedIssue, status: "IN_PROGRESS" });
