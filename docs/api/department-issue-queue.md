@@ -15,3 +15,6 @@ The department queue supports optional `status` and `priority` query parameters 
 
 
 An optional `categoryId` query parameter filters the queue to issues in the selected active category. The filter is combined with status, priority, and text search using AND semantics. The employee queue remains scoped to the authenticated employee's assignments; the department queue remains scoped to the authenticated administrator's department. Category filtering is applied before pagination.
+
+
+An optional `oldestFirst=true` parameter sorts reports by creation time ascending, with issue ID ascending as a deterministic tie-breaker. When combined with `priorityFirst=true`, priority remains the primary sort key and oldest-first ordering applies within each priority group. The default ordering remains newest first.
