@@ -125,6 +125,13 @@ export async function submitIssueFeedback(token: string, issueId: number, rating
   return response.data;
 }
 
+export async function updateIssueFeedback(token: string, issueId: number, rating: number, comment?: string): Promise<IssueFeedback> {
+  const response = await apiClient.put<IssueFeedback>(`/api/v1/issues/${issueId}/feedback`, { rating, ...(comment ? { comment } : {}) }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
 export interface IssueStatusHistoryEntry { id: number; previousStatus: string | null; newStatus: string; comment: string; changedByName: string; changedAt: string; }
 
 export async function getAssignedIssueStatusHistory(token: string, issueId: number): Promise<IssueStatusHistoryEntry[]> {
