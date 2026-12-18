@@ -29,7 +29,8 @@ describe("department issue queue page", () => {
         assignedEmployeeId: 19, assignedEmployeeName: "Field Employee",
         assignedDepartmentId: 5, assignedDepartmentName: "Sanitation",
         status: "ASSIGNED", priority: "MEDIUM",
-        createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z"
+        createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z",
+        slaDueAt: "2026-12-20T00:00:00Z", slaBreached: false
       }],
       page: 0, size: 10, totalElements: 1, totalPages: 1, first: true, last: true
     });
@@ -38,6 +39,7 @@ describe("department issue queue page", () => {
     expect(await screen.findByRole("heading", { name: "Overflowing public bin" })).toBeInTheDocument();
     expect(screen.getByText(/Assigned employee: Field Employee/)).toBeInTheDocument();
     expect(screen.getByText(/Department: Sanitation/)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Resolution target" })).toBeInTheDocument();
     expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10, undefined, undefined, undefined);
   });
 
