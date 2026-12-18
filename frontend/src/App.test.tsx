@@ -6,7 +6,6 @@ import App from "./App";
 describe("FixMyCity landing page", () => {
   it("explains the civic reporting purpose and provides account entry points", () => {
     render(<MemoryRouter><App /></MemoryRouter>);
-
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading.textContent).toContain("See an issue?");
     expect(heading.textContent).toContain("Make it heard.");

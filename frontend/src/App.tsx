@@ -1,11 +1,16 @@
-function App() {
+import { Link, Navigate, Route, Routes } from "react-router-dom";
+import DashboardPage from "./pages/DashboardPage";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+
+function LandingPage() {
   return (
     <main className="app-shell">
       <header className="site-header">
-        <a className="brand" href="/" aria-label="FixMyCity home">
+        <Link className="brand" to="/" aria-label="FixMyCity home">
           <span className="brand-mark" aria-hidden="true">F</span>
           <span>FixMyCity</span>
-        </a>
+        </Link>
         <span className="header-label">Civic issue reporting</span>
       </header>
       <section className="hero" aria-labelledby="hero-title">
@@ -16,12 +21,24 @@ function App() {
           become safer, cleaner, and more connected.
         </p>
         <div className="hero-actions">
-          <a className="primary-link" href="/register">Create an account</a>
-          <a className="secondary-link" href="/login">Sign in</a>
+          <Link className="primary-link" to="/register">Create an account</Link>
+          <Link className="secondary-link" to="/login">Sign in</Link>
         </div>
       </section>
       <footer className="site-footer">FixMyCity · Building better communities together</footer>
     </main>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
