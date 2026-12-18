@@ -2,6 +2,7 @@ package com.fixmycity.common.exception;
 import com.fixmycity.common.api.ApiError;
 import com.fixmycity.auth.InvalidCredentialsException;
 import com.fixmycity.issue.InvalidStatusTransitionException;
+import com.fixmycity.feedback.FeedbackNotAllowedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -33,7 +34,15 @@ public class GlobalExceptionHandler {
  public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException e,HttpServletRequest r){
   return buildResponse(HttpStatus.FORBIDDEN,"You do not have permission to perform this action.",r,Map.of());
  }
- @ExceptionHandler(InvalidStatusTransitionException.class) public ResponseEntity<ApiError> handleInvalidStatusTransition(InvalidStatusTransitionException e,HttpServletRequest r){return buildResponse(HttpStatus.CONFLICT,e.getMessage(),r,Map.of());}
+     @ExceptionHandler(FeedbackNotAllowedException.class)
+    public ResponseEntity<ApiError> handleFeedbackNotAllowed(
+            FeedbackNotAllowedException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(InvalidStatusTransitionException.class) public ResponseEntity<ApiError> handleInvalidStatusTransition(InvalidStatusTransitionException e,HttpServletRequest r){return buildResponse(HttpStatus.CONFLICT,e.getMessage(),r,Map.of());}
  @ExceptionHandler(DuplicateResourceException.class) public ResponseEntity<ApiError> handleDuplicateResource(DuplicateResourceException e,HttpServletRequest r){return buildResponse(HttpStatus.CONFLICT,e.getMessage(),r,Map.of());}
  @ExceptionHandler(MethodArgumentNotValidException.class) public ResponseEntity<ApiError> handleMethodArgumentNotValid(MethodArgumentNotValidException e,HttpServletRequest r){
   Map<String,String> errors=new LinkedHashMap<>();for(FieldError f:e.getBindingResult().getFieldErrors())errors.putIfAbsent(f.getField(),f.getDefaultMessage()==null?"Invalid value":f.getDefaultMessage());
