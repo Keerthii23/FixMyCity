@@ -84,6 +84,32 @@ class AdminDashboardControllerTest {
     }
 
     @Test
+    void departmentCategoryBreakdownIncludesOnlyItsAssignedIssues() throws Exception {
+        Department ownDepartment = createDepartment();
+        Department otherDepartment = createDepartment();
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        admin.assignDepartment(ownDepartment);
+        users.saveAndFlush(admin);
+        UserAccount ownEmployee = createEmployee(ownDepartment);
+        UserAccount otherEmployee = createEmployee(otherDepartment);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue ownIssue = new CivicIssue("Category breakdown own", "In this department.", category, citizen);
+        ownIssue.assignTo(ownEmployee);
+        issues.saveAndFlush(ownIssue);
+        CivicIssue otherIssue = new CivicIssue("Category breakdown other", "In another department.", category, citizen);
+        otherIssue.assignTo(otherEmployee);
+        issues.saveAndFlush(otherIssue);
+
+        mockMvc.perform(get("/api/v1/admin/dashboard/category-breakdown")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].categoryName").value(category.getName()))
+                .andExpect(jsonPath("$[0].issueCount").value(1));
+    }
+
+    @Test
     void departmentAdminWithoutDepartmentReceivesAnEmptyScopedOverview() throws Exception {
         UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
         mockMvc.perform(get("/api/v1/admin/dashboard/overview")
@@ -99,6 +125,10 @@ class AdminDashboardControllerTest {
     void citizensCannotAccessAdministrativeDashboard() throws Exception {
         UserAccount citizen = createUser(UserRole.CITIZEN);
         mockMvc.perform(get("/api/v1/admin/dashboard/overview")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/dashboard/category-breakdown")
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
                 .andExpect(status().isForbidden());

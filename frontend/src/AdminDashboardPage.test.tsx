@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
 import { getAdminDashboard } from "./services/adminDashboardService";
 
-const mocks = vi.hoisted(() => ({ getAdminDashboard: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getAdminDashboard: vi.fn(), getAdminCategoryBreakdown: vi.fn() }));
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
     accessToken: "admin-token",
@@ -14,7 +14,7 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/adminDashboardService", () => ({ getAdminDashboard: mocks.getAdminDashboard }));
+vi.mock("./services/adminDashboardService", () => ({ getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load dashboard." }));
 
 describe("admin dashboard page", () => {
@@ -22,6 +22,7 @@ describe("admin dashboard page", () => {
   afterEach(() => cleanup());
 
   it("renders department-scoped metrics returned by the API", async () => {
+    mocks.getAdminCategoryBreakdown.mockResolvedValue([{ categoryName: "Street Lighting", issueCount: 8 }]);
     mocks.getAdminDashboard.mockResolvedValue({
       totalIssues: 14,
       totalAccounts: 6,
@@ -38,10 +39,13 @@ describe("admin dashboard page", () => {
     expect(screen.getByText("14")).toBeInTheDocument();
     expect(screen.getByText("6")).toBeInTheDocument();
     expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
+    expect(screen.getByText("Street Lighting")).toBeInTheDocument();
+    expect(screen.getByText("8")).toBeInTheDocument();
     expect(getAdminDashboard).toHaveBeenCalledWith("admin-token");
   });
 
   it("shows an explicit empty department scope when no department is assigned", async () => {
+    mocks.getAdminCategoryBreakdown.mockResolvedValue([]);
     mocks.getAdminDashboard.mockResolvedValue({
       totalIssues: 0,
       totalAccounts: 0,

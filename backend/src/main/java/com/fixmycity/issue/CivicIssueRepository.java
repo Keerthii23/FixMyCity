@@ -17,6 +17,10 @@ public interface CivicIssueRepository extends JpaRepository<CivicIssue, Long>, J
     @Query("select issue from CivicIssue issue where issue.category.id = :categoryId and issue.status not in (com.fixmycity.issue.IssueStatus.RESOLVED, com.fixmycity.issue.IssueStatus.REJECTED) and (lower(issue.title) like :pattern or lower(issue.description) like :pattern)")
     Page<CivicIssue> findSimilarIssues(@Param("categoryId") Long categoryId,
             @Param("pattern") String pattern, Pageable pageable);
+    @Query("select category.name, count(issue.id) from CivicIssue issue join issue.category category group by category.name order by count(issue.id) desc, category.name asc")
+    List<Object[]> countIssuesByCategory();
+    @Query("select category.name, count(issue.id) from CivicIssue issue join issue.category category where issue.assignedDepartment.id = :departmentId group by category.name order by count(issue.id) desc, category.name asc")
+    List<Object[]> countIssuesByCategoryForDepartment(@Param("departmentId") Long departmentId);
     long countByStatus(IssueStatus status);
     long countByAssignedDepartment_IdAndStatus(Long departmentId, IssueStatus status);
 }
