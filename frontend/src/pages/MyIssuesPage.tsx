@@ -74,11 +74,6 @@ function MyIssuesPage() {
     setPage(0);
   }
 
-  function updateCategoryFilter(value: string) {
-    setCategoryFilter(value);
-    setPage(0);
-  }
-
   function updateCreatedFrom(value: string) {
     setCreatedFrom(value);
     setPage(0);
