@@ -78,6 +78,20 @@ export interface IssueAttachment {
   createdAt: string;
 }
 
+export async function getIssueAttachments(token: string, issueId: number): Promise<IssueAttachment[]> {
+  const response = await apiClient.get<IssueAttachment[]>(`/api/v1/issues/${issueId}/attachments`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
+export async function downloadIssueAttachment(token: string, issueId: number, attachmentId: number): Promise<Blob> {
+  const response = await apiClient.get<Blob>(`/api/v1/issues/${issueId}/attachments/${attachmentId}/content`, {
+    headers: { Authorization: `Bearer ${token}` }, responseType: "blob"
+  });
+  return response.data;
+}
+
 export async function uploadIssueAttachment(
   token: string,
   issueId: number,
