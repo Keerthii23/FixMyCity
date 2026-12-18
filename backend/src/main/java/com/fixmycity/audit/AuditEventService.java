@@ -36,6 +36,11 @@ public class AuditEventService {
         repository.save(new AuditEvent(actor, AuditAction.DEPARTMENT_CREATED, "DEPARTMENT",
                 department.getId(), "A department was created.", MDC.get("requestId")));
     }
+    public void recordIssueAssigned(CivicIssue issue, UserAccount employee, UserAccount actor) {
+        repository.save(new AuditEvent(actor, AuditAction.ISSUE_ASSIGNED, "CIVIC_ISSUE",
+                issue.getId(), "A civic issue was assigned to employee " + employee.getId() + ".",
+                MDC.get("requestId")));
+    }
     public void recordEmployeeAssignedToDepartment(UserAccount employee, Department department, UserAccount actor) {
         repository.save(new AuditEvent(actor, AuditAction.EMPLOYEE_ASSIGNED_TO_DEPARTMENT, "USER_ACCOUNT",
                 employee.getId(), "An employee was assigned to department " + department.getCode() + ".",
