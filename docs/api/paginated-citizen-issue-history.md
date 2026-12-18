@@ -13,3 +13,6 @@ For long-running reports, clients can request a page:
 - `first` and `last`: page boundary indicators.
 
 The issue is looked up using both its ID and the authenticated citizen's account ID. A citizen cannot inspect another user's timeline. Invalid page indexes and sizes return HTTP 400. Ordering uses event time ascending and event ID ascending as a deterministic tie-breaker.
+
+
+An optional `newStatus` query parameter filters the paginated timeline to events whose resulting status matches the supplied `IssueStatus` value (for example, `newStatus=ASSIGNED`). The filter is applied within the authenticated citizen's issue timeline before pagination. Omitting it returns the complete timeline page as before.
