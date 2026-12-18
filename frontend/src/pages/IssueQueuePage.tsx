@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { updateIssueStatus, type CreatedIssue, type IssuePage } from "../services/issueService";
+import { getAssignedIssueStatusHistory, updateIssueStatus, type CreatedIssue, type IssuePage, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 type QueueRole = "EMPLOYEE" | "DEPARTMENT_ADMIN";
@@ -22,6 +22,10 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingIssueId, setUpdatingIssueId] = useState<number | null>(null);
+  const [historyByIssue, setHistoryByIssue] = useState<Record<number, IssueStatusHistoryEntry[]>>({});
+  const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
+  const [historyLoadingId, setHistoryLoadingId] = useState<number | null>(null);
+  const [historyError, setHistoryError] = useState("");
 
   useEffect(() => {
     if (!accessToken || user?.role !== role) return;
@@ -53,6 +57,22 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
       setError(getApiErrorMessage(requestError));
     } finally {
       setUpdatingIssueId(null);
+    }
+  }
+
+  async function toggleHistory(issueId: number) {
+    if (expandedHistoryId === issueId) { setExpandedHistoryId(null); setHistoryError(""); return; }
+    setExpandedHistoryId(issueId);
+    setHistoryError("");
+    if (role !== "EMPLOYEE" || historyByIssue[issueId] || !accessToken) return;
+    setHistoryLoadingId(issueId);
+    try {
+      const history = await getAssignedIssueStatusHistory(accessToken, issueId);
+      setHistoryByIssue((current) => ({ ...current, [issueId]: history }));
+    } catch (requestError) {
+      setHistoryError(getApiErrorMessage(requestError));
+    } finally {
+      setHistoryLoadingId(null);
     }
   }
 
@@ -93,6 +113,32 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
                   <p className="issue-date">Department: {issue.assignedDepartmentName ?? "Not available"}</p>
                   <p className="issue-date">Assigned employee: {issue.assignedEmployeeName ?? "Not available"}</p>
                   <p className="issue-date">Reported {new Date(issue.createdAt).toLocaleDateString()}</p>
+                  {role === "EMPLOYEE" && (
+                    <>
+                      <button className="secondary-link" type="button" aria-expanded={expandedHistoryId === issue.id}
+                        onClick={() => void toggleHistory(issue.id)}>
+                        {expandedHistoryId === issue.id ? "Hide status history" : "View status history"}
+                      </button>
+                      {expandedHistoryId === issue.id && (
+                        <section aria-label={`Status history for ${issue.title}`}>
+                          {historyLoadingId === issue.id && <p role="status">Loading status history…</p>}
+                          {historyError && <p role="alert" className="form-error">{historyError}</p>}
+                          {historyByIssue[issue.id]?.length === 0 && <p>No status changes have been recorded.</p>}
+                          {historyByIssue[issue.id] && historyByIssue[issue.id].length > 0 && (
+                            <ol className="issue-history-list">
+                              {historyByIssue[issue.id].map((entry) => (
+                                <li key={entry.id}>
+                                  <strong>{entry.previousStatus ? `${entry.previousStatus.replaceAll("_", " ")} → ` : ""}{entry.newStatus.replaceAll("_", " ")}</strong>
+                                  <p>{entry.comment}</p>
+                                  <p>{entry.changedByName} · {new Date(entry.changedAt).toLocaleString()}</p>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                        </section>
+                      )}
+                    </>
+                  )}
                   {issue.status === "ASSIGNED" && (
                     <button className="secondary-link" type="button" disabled={updatingIssueId === issue.id}
                       onClick={() => void handleStatusUpdate(issue, "IN_PROGRESS")}>
