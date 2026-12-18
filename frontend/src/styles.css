@@ -6,3 +6,6 @@
 .location-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .location-grid>div{display:grid;gap:10px}
 @media(max-width:480px){.location-grid{grid-template-columns:1fr}}
+
+.attachment-selection{display:grid;gap:6px;margin:0;padding:10px 14px;border:1px solid #dfe7e1;border-radius:10px;list-style:none;color:#42554c;font-size:.9rem}
+.attachment-selection li{overflow-wrap:anywhere}

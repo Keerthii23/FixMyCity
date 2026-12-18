@@ -59,3 +59,28 @@ export async function updateIssueStatus(
   });
   return response.data;
 }
+
+export interface IssueAttachment {
+  id: number;
+  issueId: number;
+  uploadedById: number;
+  originalFileName: string;
+  contentType: string;
+  fileSize: number;
+  createdAt: string;
+}
+
+export async function uploadIssueAttachment(
+  token: string,
+  issueId: number,
+  file: File
+): Promise<IssueAttachment> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiClient.post<IssueAttachment>(
+    `/api/v1/issues/${issueId}/attachments`,
+    formData,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+}

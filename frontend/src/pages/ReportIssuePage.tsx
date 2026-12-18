@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { createIssue, getIssueCategories, type IssueCategory } from "../services/issueService";
+import { createIssue, getIssueCategories, uploadIssueAttachment, type IssueCategory } from "../services/issueService";
 
 function ReportIssuePage() {
   const { accessToken, user } = useAuth();
@@ -19,6 +19,10 @@ function ReportIssuePage() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [submittedIssueId, setSubmittedIssueId] = useState<number | null>(null);
+  const [uploadedFileKeys, setUploadedFileKeys] = useState<string[]>([]);
+  const token = accessToken;
 
   useEffect(() => {
     let active = true;
@@ -50,11 +54,19 @@ function ReportIssuePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accessToken) return;
+    if (!token) return;
     setError("");
     const hasLocation = Boolean(latitude || longitude || address.trim() || landmark.trim());
     if (hasLocation && (!latitude || !longitude || !address.trim())) {
       setError("Provide latitude, longitude, and address together, or leave the location section empty.");
+      return;
+    }
+    if (selectedFiles.length > 5) {
+      setError("Attach no more than five images to one report.");
+      return;
+    }
+    if (selectedFiles.some((file) => file.size > 5 * 1024 * 1024)) {
+      setError("Each image must be 5 MB or smaller.");
       return;
     }
     const location = hasLocation ? {
@@ -65,16 +77,29 @@ function ReportIssuePage() {
     } : undefined;
 
     setSubmitting(true);
+    let issueId = submittedIssueId;
     try {
-      await createIssue(accessToken, {
-        title: title.trim(),
-        description: description.trim(),
-        categoryId: Number(categoryId),
-        ...(location ? { location } : {})
-      });
-      navigate("/dashboard", { state: { notice: "Your civic issue has been submitted." } });
+      if (issueId === null) {
+        const created = await createIssue(token, {
+          title: title.trim(),
+          description: description.trim(),
+          categoryId: Number(categoryId),
+          ...(location ? { location } : {})
+        });
+        issueId = created.id;
+        setSubmittedIssueId(issueId);
+      }
+      for (const file of selectedFiles) {
+        const key = `${file.name}:${file.size}:${file.lastModified}`;
+        if (uploadedFileKeys.includes(key)) continue;
+        await uploadIssueAttachment(token, issueId, file);
+        setUploadedFileKeys((current) => [...current, key]);
+      }
+      navigate("/dashboard", { state: { notice: `Issue #${issueId} has been submitted with its attachments.` } });
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError));
+      setError(issueId === null
+        ? getApiErrorMessage(requestError)
+        : `Issue #${issueId} was created, but an image could not be uploaded. You can retry without creating a duplicate issue. ${getApiErrorMessage(requestError)}`);
     } finally {
       setSubmitting(false);
     }
@@ -115,11 +140,17 @@ function ReportIssuePage() {
             <label htmlFor="issueLandmark">Nearby landmark</label>
             <input id="issueLandmark" maxLength={120} value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="e.g. Near the public library" />
           </fieldset>
+          <label htmlFor="issueAttachments">Attach photos (optional)</label>
+          <input id="issueAttachments" type="file" accept="image/png,image/jpeg,image/webp" multiple
+            disabled={submitting} onChange={(event) => setSelectedFiles(Array.from(event.target.files ?? []))} />
+          <p className="field-hint">PNG, JPEG, or WebP images. Up to five images, 5 MB each.</p>
+          {selectedFiles.length > 0 && <ul className="attachment-selection">{selectedFiles.map((file) => <li key={`${file.name}-${file.lastModified}`}>{file.name} · {(file.size / 1024).toFixed(0)} KB</li>)}</ul>}
+          {submittedIssueId !== null && <p className="field-hint" role="status">Issue #{submittedIssueId} is already created. Retrying will upload remaining images only.</p>}
           {loadingCategories && <p className="field-hint">Loading categories…</p>}
           {!loadingCategories && categories.length === 0 && <p className="field-hint">No issue categories are available right now.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary-link auth-submit" type="submit" disabled={submitting || loadingCategories || categories.length === 0}>
-            {submitting ? "Submitting report…" : "Submit issue"}
+            {submitting ? "Submitting…" : submittedIssueId === null ? "Submit issue" : "Retry attachment upload"}
           </button>
         </form>
         <p className="auth-switch"><Link to="/dashboard">Back to dashboard</Link></p>
