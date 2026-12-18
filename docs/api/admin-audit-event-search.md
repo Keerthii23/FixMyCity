@@ -24,3 +24,8 @@ Authorization: Bearer <system-admin-token>
 ```
 
 The start timestamp must not be later than the end timestamp. Invalid actor IDs, resource types, page indexes, page sizes, or timestamp ranges return HTTP 400. Department administrators and other roles cannot use this endpoint.
+
+
+## Retrieve one event
+
+`GET /api/v1/admin/audit-events/{eventId}` returns the complete audit event response for a single event ID. The endpoint uses the same system-administrator authorization as the paginated search endpoint. If the event does not exist, the API returns HTTP 404. Use the paginated search endpoint to discover event IDs and this detail endpoint when an operator needs to inspect one record.
