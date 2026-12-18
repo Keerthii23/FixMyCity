@@ -9,3 +9,6 @@ Query parameters:
 - size: page size from 1 to 50, default 20.
 
 Results are sorted newest first and use the standard issue page response. The employee identity is derived from the authenticated JWT subject; callers cannot provide another employee ID to broaden the query. Non-employee roles receive HTTP 403.
+
+
+An optional `categoryId` query parameter filters the queue to issues in the selected active category. The filter is combined with status, priority, and text search using AND semantics. The employee queue remains scoped to the authenticated employee's assignments; the department queue remains scoped to the authenticated administrator's department. Category filtering is applied before pagination.

@@ -112,6 +112,39 @@ class DepartmentIssueControllerTest {
     }
 
     @Test
+    void departmentQueueCanBeFilteredByCategoryWithoutCrossDepartmentLeakage() throws Exception {
+        Department department = createDepartment();
+        Department otherDepartment = createDepartment();
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        admin.assignDepartment(department);
+        users.saveAndFlush(admin);
+        UserAccount employee = createEmployee(department);
+        UserAccount otherEmployee = createEmployee(otherDepartment);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        var activeCategories = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc();
+        IssueCategory selected = activeCategories.get(0);
+        IssueCategory otherCategory = activeCategories.stream().filter(value -> !value.getId().equals(selected.getId()))
+                .findFirst().orElseThrow();
+        CivicIssue matching = new CivicIssue("Department selected category", "In scoped department.", selected, citizen);
+        matching.assignTo(employee);
+        issues.saveAndFlush(matching);
+        CivicIssue wrongCategory = new CivicIssue("Department other category", "Wrong category.", otherCategory, citizen);
+        wrongCategory.assignTo(employee);
+        issues.saveAndFlush(wrongCategory);
+        CivicIssue wrongDepartment = new CivicIssue("Other department same category", "Must remain private.", selected, citizen);
+        wrongDepartment.assignTo(otherEmployee);
+        issues.saveAndFlush(wrongDepartment);
+
+        mockMvc.perform(get("/api/v1/department/issues/mine").param("categoryId", selected.getId().toString())
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(matching.getId()))
+                .andExpect(jsonPath("$.items[0].categoryId").value(selected.getId()));
+    }
+
+    @Test
     void departmentAdminWithoutDepartmentReceivesEmptyQueue() throws Exception {
         UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
         mockMvc.perform(get("/api/v1/department/issues/mine")
