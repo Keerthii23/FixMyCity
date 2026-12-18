@@ -211,6 +211,30 @@ class EmployeeIssueControllerTest {
                 .andExpect(jsonPath("$.items[1].id").value(olderMedium.getId()));
     }
 
+    @Test
+    void employeeQueueCanSortOldestIssuesFirst() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        
+        UserAccount employee = employee;
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue older = new CivicIssue("Older queue report", "Submitted earlier.", category, citizen);
+        older.assignTo(employee);
+        older = issues.saveAndFlush(older);
+        try { Thread.sleep(5); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+        CivicIssue newer = new CivicIssue("Newer queue report", "Submitted later.", category, citizen);
+        newer.assignTo(employee);
+        newer = issues.saveAndFlush(newer);
+
+        mockMvc.perform(get("/api/v1/employee/issues/mine?oldestFirst=true")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(older.getId()))
+                .andExpect(jsonPath("$.items[1].id").value(newer.getId()));
+    }
+
     private Department createDepartment() {
         String suffix = String.valueOf(System.nanoTime() % 1_000_000_000L);
         return departments.saveAndFlush(new Department("Employee Queue " + suffix, "EQ" + suffix,
