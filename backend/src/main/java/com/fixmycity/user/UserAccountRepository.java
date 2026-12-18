@@ -8,4 +8,6 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByIdAndDepartment_Id(Long id, Long departmentId);
     long countByDepartment_Id(Long departmentId);
+    long countByRole(UserRole role);
+    long countByDepartment_IdAndRole(Long departmentId, UserRole role);
 }
