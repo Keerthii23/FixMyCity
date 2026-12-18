@@ -17,6 +17,11 @@ public class IssueCategoryController {
         this.issueCategoryService = issueCategoryService;
     }
 
+    @GetMapping("/{slug}")
+    public IssueCategoryResponse getCategory(@org.springframework.web.bind.annotation.PathVariable String slug) {
+        return issueCategoryService.getActiveCategory(slug);
+    }
+
     @GetMapping
     public List<IssueCategoryResponse> getCategories() {
         return issueCategoryService.getActiveCategories();
