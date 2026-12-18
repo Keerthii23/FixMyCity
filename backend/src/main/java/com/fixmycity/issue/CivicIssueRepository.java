@@ -14,9 +14,9 @@ public interface CivicIssueRepository extends JpaRepository<CivicIssue, Long>, J
     Optional<CivicIssue> findByIdAndReporterId(Long issueId, Long reporterId);
     Page<CivicIssue> findAllByAssignedEmployee_IdOrderByCreatedAtDesc(Long employeeId, Pageable pageable);
     Page<CivicIssue> findAllByAssignedDepartment_IdOrderByCreatedAtDesc(Long departmentId, Pageable pageable);
-    @Query("select issue from CivicIssue issue where issue.category.id = :categoryId and issue.status in (:statuses) and (lower(issue.title) like :pattern or lower(issue.description) like :pattern)")
+    @Query("select issue from CivicIssue issue where issue.category.id = :categoryId and issue.status not in (com.fixmycity.issue.IssueStatus.RESOLVED, com.fixmycity.issue.IssueStatus.REJECTED) and (lower(issue.title) like :pattern or lower(issue.description) like :pattern)")
     Page<CivicIssue> findSimilarIssues(@Param("categoryId") Long categoryId,
-            @Param("statuses") List<IssueStatus> statuses, @Param("pattern") String pattern, Pageable pageable);
+            @Param("pattern") String pattern, Pageable pageable);
     long countByStatus(IssueStatus status);
     long countByAssignedDepartment_IdAndStatus(Long departmentId, IssueStatus status);
 }

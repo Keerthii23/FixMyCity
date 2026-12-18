@@ -148,7 +148,6 @@ public class CivicIssueService {
             throw new IllegalArgumentException("Search text must contain between 3 and 120 characters.");
         }
         Page<CivicIssue> matches = civicIssueRepository.findSimilarIssues(categoryId,
-                List.of(IssueStatus.OPEN, IssueStatus.IN_REVIEW, IssueStatus.ASSIGNED, IssueStatus.IN_PROGRESS),
                 "%" + normalized.toLowerCase(Locale.ROOT) + "%", PageRequest.of(0, 5,
                         Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return matches.getContent().stream()
