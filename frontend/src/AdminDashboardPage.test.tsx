@@ -64,7 +64,7 @@ describe("admin dashboard page", () => {
     expect(await screen.findByRole("heading", { name: "Civic issue dashboard" })).toBeInTheDocument();
     expect(screen.getByText("Public Works")).toBeInTheDocument();
     expect(screen.getByText("14")).toBeInTheDocument();
-    expect(screen.getByText("6")).toBeInTheDocument();
+    expect(screen.getByText("Department accounts").parentElement?.querySelector("h2")).toHaveTextContent("6");
     expect(screen.getByText("IN PROGRESS")).toBeInTheDocument();
     expect(screen.getByText("Street Lighting")).toBeInTheDocument();
     expect(screen.getByText("8")).toBeInTheDocument();
