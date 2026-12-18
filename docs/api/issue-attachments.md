@@ -1,0 +1,13 @@
+# Civic Issue Image Attachments
+
+Authenticated users with access to an issue can upload, list, and download its image attachments.
+
+- POST /api/v1/issues/{issueId}/attachments (multipart field: file)
+- GET /api/v1/issues/{issueId}/attachments
+- GET /api/v1/issues/{issueId}/attachments/{attachmentId}/content
+
+The service accepts PNG, JPEG, and WebP images up to 5 MB. It checks file signatures rather than trusting the supplied MIME type, sanitizes the original display filename, and stores content under a random UUID-based key outside the public web root. Client-supplied paths are never used as storage paths.
+
+Issue access is enforced on every operation: citizens must own the issue, employees must be assigned to it, department administrators must belong to its assigned department, and system administrators may access any issue. Upload metadata is stored in MySQL and upload actions are written to the audit trail.
+
+Configure UPLOAD_DIR to a persistent, private directory in production. The default local directory is intended for development only; production deployments should use durable private storage and backups.
