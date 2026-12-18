@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
 import {
   getNotifications,
+  getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
   type NotificationItem,
@@ -22,6 +23,16 @@ function NotificationsPage() {
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    getUnreadNotificationCount(accessToken)
+      .then((count) => { if (active) setUnreadCount(count); })
+      .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); });
+    return () => { active = false; };
+  }, [accessToken]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -44,13 +55,13 @@ function NotificationsPage() {
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   const token = accessToken;
 
-  const unreadCount = notifications.filter((item) => !item.read).length;
-
   async function handleMarkRead(id: number) {
     setError("");
     try {
+      const wasUnread = notifications.some((item) => item.id === id && !item.read);
       const updated = await markNotificationRead(token, id);
       setNotifications((current) => current.map((item) => item.id === id ? updated : item));
+      if (wasUnread) setUnreadCount((current) => Math.max(0, current - 1));
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
     }
@@ -61,6 +72,7 @@ function NotificationsPage() {
     setUpdating(true);
     try {
       await markAllNotificationsRead(token);
+      setUnreadCount(0);
       setNotifications((current) => current.map((item) => ({ ...item, read: true, readAt: new Date().toISOString() })));
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
@@ -76,7 +88,7 @@ function NotificationsPage() {
           <div>
             <p className="eyebrow">Citizen workspace</p>
             <h1 id="notifications-title" className="auth-title">Notifications</h1>
-            <p className="auth-copy">{unreadCount} unread on this page · {totalElements} total notification{totalElements === 1 ? "" : "s"}.</p>
+            <p className="auth-copy">{unreadCount} unread notification{unreadCount === 1 ? "" : "s"} · {totalElements} notification{totalElements === 1 ? "" : "s"} in this view.</p>
           </div>
           <div className="dashboard-actions">
             <button className="secondary-link" type="button" aria-pressed={unreadOnly}

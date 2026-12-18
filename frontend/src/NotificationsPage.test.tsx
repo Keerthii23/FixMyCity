@@ -6,6 +6,7 @@ import NotificationsPage from "./pages/NotificationsPage";
 
 const mocks = vi.hoisted(() => ({
   getNotifications: vi.fn(),
+  getUnreadNotificationCount: vi.fn(),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn()
 }));
@@ -26,6 +27,7 @@ vi.mock("./services/authService", () => ({
 
 vi.mock("./services/notificationService", () => ({
   getNotifications: mocks.getNotifications,
+  getUnreadNotificationCount: mocks.getUnreadNotificationCount,
   markNotificationRead: mocks.markNotificationRead,
   markAllNotificationsRead: mocks.markAllNotificationsRead
 }));
@@ -54,7 +56,7 @@ function notificationPage(content: typeof unread[], number = 0, totalPages = 1) 
 }
 
 describe("notifications page", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); mocks.getUnreadNotificationCount.mockResolvedValue(1); });
   afterEach(() => cleanup());
 
   it("loads notifications and marks an individual item as read", async () => {
@@ -64,13 +66,14 @@ describe("notifications page", () => {
     render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
 
     expect(await screen.findByText("Issue update")).toBeInTheDocument();
-    expect(screen.getByText("1 unread on this page · 10 total notifications.")).toBeInTheDocument();
+    expect(screen.getByText("1 unread notification · 10 notifications in this view.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /mark as read/i }));
 
     await waitFor(() => expect(mocks.markNotificationRead).toHaveBeenCalledWith("test-token", 101));
     expect(await screen.findByText("Read")).toBeInTheDocument();
-    expect(screen.getByText("0 unread on this page · 10 total notifications.")).toBeInTheDocument();
+    expect(screen.getByText("0 unread notifications · 10 notifications in this view.")).toBeInTheDocument();
     expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10, false);
+    expect(mocks.getUnreadNotificationCount).toHaveBeenCalledWith("test-token");
   });
 
   it("marks all notifications on the current page as read in one request", async () => {

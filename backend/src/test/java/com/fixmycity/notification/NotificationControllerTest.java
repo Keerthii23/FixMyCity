@@ -71,6 +71,23 @@ class NotificationControllerTest {
     }
 
     @Test
+    void unreadCountIsScopedToAuthenticatedRecipient() throws Exception {
+        UserAccount owner = createUser("notify-count-owner", UserRole.CITIZEN);
+        UserAccount other = createUser("notify-count-other", UserRole.CITIZEN);
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL, "Unread one", "First unread."));
+        Notification read = notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL, "Read notice", "Already read."));
+        read.markRead();
+        notifications.saveAndFlush(read);
+        notifications.saveAndFlush(new Notification(owner, null, NotificationType.GENERAL, "Unread two", "Second unread."));
+        notifications.saveAndFlush(new Notification(other, null, NotificationType.GENERAL, "Other unread", "Private unread."));
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .with(jwt().jwt(t -> t.subject(owner.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(2));
+    }
+
+    @Test
     void userCannotMarkAnotherUsersNotificationRead() throws Exception {
         UserAccount owner = createUser("notify-owner", UserRole.CITIZEN);
         UserAccount other = createUser("notify-other", UserRole.CITIZEN);

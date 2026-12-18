@@ -26,6 +26,13 @@ const apiClient = axios.create({
   timeout: 10000
 });
 
+export async function getUnreadNotificationCount(token: string): Promise<number> {
+  const response = await apiClient.get<{ unreadCount: number }>("/api/v1/notifications/unread-count", {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data.unreadCount;
+}
+
 export async function getNotifications(token: string, page = 0, size = 10, unreadOnly = false): Promise<NotificationPage> {
   const response = await apiClient.get<NotificationPage>("/api/v1/notifications/mine/page", {
     headers: { Authorization: `Bearer ${token}` },

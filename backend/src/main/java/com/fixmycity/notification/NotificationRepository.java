@@ -16,5 +16,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findAllByRecipientIdAndReadAtIsNull(Long recipientId);
 
+    long countByRecipientIdAndReadAtIsNull(Long recipientId);
+
     Optional<Notification> findByIdAndRecipientId(Long id, Long recipientId);
 }

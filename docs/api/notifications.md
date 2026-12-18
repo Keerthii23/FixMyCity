@@ -12,3 +12,6 @@ When staff changes an issue status, the reporter receives an `ISSUE_STATUS_CHANG
 
 
 The paginated inbox accepts `unreadOnly=true` to return only unread notifications while retaining recipient scoping, sort order, and page metadata. Omitting the parameter (or setting it to `false`) preserves the complete inbox. The citizen notifications page exposes a toggle for this filter.
+
+
+`GET /api/v1/notifications/unread-count` returns the authenticated recipient's unread notification total as `{ unreadCount }`. The count is calculated in the database and excludes notifications belonging to other accounts. The inbox uses this count across all pages rather than estimating it from the currently displayed page.

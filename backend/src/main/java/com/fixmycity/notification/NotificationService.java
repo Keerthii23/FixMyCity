@@ -40,6 +40,12 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
+    public long getUnreadCount(String email) {
+        UserAccount recipient = findEnabledRecipient(email);
+        return notificationRepository.countByRecipientIdAndReadAtIsNull(recipient.getId());
+    }
+
+    @Transactional(readOnly = true)
     public Page<NotificationResponse> getMyNotifications(String email, int page, int size, boolean unreadOnly) {
         UserAccount recipient = findEnabledRecipient(email);
         PageRequest pageable = PageRequest.of(page, size,
