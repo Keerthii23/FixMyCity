@@ -41,6 +41,10 @@ public class AuditEventService {
                 issue.getId(), "A civic issue was assigned to employee " + employee.getId() + ".",
                 MDC.get("requestId")));
     }
+    public void recordAttachmentUploaded(CivicIssue issue, Long attachmentId, UserAccount actor) {
+        repository.save(new AuditEvent(actor, AuditAction.ISSUE_ATTACHMENT_UPLOADED, "ISSUE_ATTACHMENT",
+                attachmentId, "A file was attached to a civic issue.", MDC.get("requestId")));
+    }
     public void recordProfileUpdated(UserAccount account) {
         repository.save(new AuditEvent(account, AuditAction.PROFILE_UPDATED, "USER_ACCOUNT",
                 account.getId(), "A user updated their profile.", MDC.get("requestId")));
