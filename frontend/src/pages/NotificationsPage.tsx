@@ -27,13 +27,14 @@ function NotificationsPage() {
   }, [accessToken]);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
+  const token = accessToken;
 
   const unreadCount = notifications.filter((item) => !item.read).length;
 
   async function handleMarkRead(id: number) {
     setError("");
     try {
-      const updated = await markNotificationRead(accessToken, id);
+      const updated = await markNotificationRead(token, id);
       setNotifications((current) => current.map((item) => item.id === id ? updated : item));
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
@@ -44,7 +45,7 @@ function NotificationsPage() {
     setError("");
     setUpdating(true);
     try {
-      await markAllNotificationsRead(accessToken);
+      await markAllNotificationsRead(token);
       setNotifications((current) => current.map((item) => ({ ...item, read: true, readAt: new Date().toISOString() })));
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
