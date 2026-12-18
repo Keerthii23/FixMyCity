@@ -41,27 +41,40 @@ const unread = {
   read: false
 };
 
+function notificationPage(content: typeof unread[], number = 0, totalPages = 1) {
+  return {
+    content,
+    totalElements: totalPages * 10,
+    totalPages,
+    number,
+    size: 10,
+    first: number === 0,
+    last: number === totalPages - 1
+  };
+}
+
 describe("notifications page", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
 
   it("loads notifications and marks an individual item as read", async () => {
-    mocks.getNotifications.mockResolvedValue([unread]);
+    mocks.getNotifications.mockResolvedValue(notificationPage([unread]));
     mocks.markNotificationRead.mockResolvedValue({ ...unread, read: true, readAt: "2026-12-18T08:05:00Z" });
     const user = userEvent.setup();
     render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
 
     expect(await screen.findByText("Issue update")).toBeInTheDocument();
-    expect(screen.getByText("1 unread notification.")).toBeInTheDocument();
+    expect(screen.getByText("1 unread on this page · 10 total notifications.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /mark as read/i }));
 
     await waitFor(() => expect(mocks.markNotificationRead).toHaveBeenCalledWith("test-token", 101));
     expect(await screen.findByText("Read")).toBeInTheDocument();
-    expect(screen.getByText("0 unread notifications.")).toBeInTheDocument();
+    expect(screen.getByText("0 unread on this page · 10 total notifications.")).toBeInTheDocument();
+    expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10);
   });
 
-  it("marks all notifications as read in one request", async () => {
-    mocks.getNotifications.mockResolvedValue([unread, { ...unread, id: 102, title: "Another update" }]);
+  it("marks all notifications on the current page as read in one request", async () => {
+    mocks.getNotifications.mockResolvedValue(notificationPage([unread, { ...unread, id: 102, title: "Another update" }]));
     mocks.markAllNotificationsRead.mockResolvedValue({ updatedCount: 2 });
     const user = userEvent.setup();
     render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
@@ -70,7 +83,23 @@ describe("notifications page", () => {
     await user.click(screen.getByRole("button", { name: /mark all as read/i }));
 
     await waitFor(() => expect(mocks.markAllNotificationsRead).toHaveBeenCalledWith("test-token"));
-    expect(screen.getByText("0 unread notifications.")).toBeInTheDocument();
+    expect(screen.getByText("0 unread on this page · 10 total notifications.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /mark as read/i })).not.toBeInTheDocument();
+  });
+
+  it("loads the next page and disables navigation at the last page", async () => {
+    mocks.getNotifications
+      .mockResolvedValueOnce(notificationPage([unread], 0, 2))
+      .mockResolvedValueOnce(notificationPage([{ ...unread, id: 202, title: "Second page update" }], 1, 2));
+    const user = userEvent.setup();
+    render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
+
+    expect(await screen.findByText("Issue update")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Second page update")).toBeInTheDocument();
+    await waitFor(() => expect(mocks.getNotifications).toHaveBeenLastCalledWith("test-token", 1, 10));
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 });

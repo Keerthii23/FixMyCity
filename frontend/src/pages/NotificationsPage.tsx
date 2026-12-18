@@ -6,12 +6,18 @@ import {
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
-  type NotificationItem
+  type NotificationItem,
+  type NotificationPage
 } from "../services/notificationService";
+
+const PAGE_SIZE = 10;
 
 function NotificationsPage() {
   const { user, accessToken } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updating, setUpdating] = useState(false);
@@ -19,12 +25,20 @@ function NotificationsPage() {
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
-    getNotifications(accessToken)
-      .then((items) => { if (active) setNotifications(items); })
-      .catch((requestError: unknown) => { if (active) setError(getApiErrorMessage(requestError)); })
+    setLoading(true);
+    getNotifications(accessToken, page, PAGE_SIZE)
+      .then((result: NotificationPage) => {
+        if (!active) return;
+        setNotifications(result.content);
+        setTotalPages(result.totalPages);
+        setTotalElements(result.totalElements);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(getApiErrorMessage(requestError));
+      })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [accessToken]);
+  }, [accessToken, page]);
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   const token = accessToken;
@@ -61,7 +75,7 @@ function NotificationsPage() {
           <div>
             <p className="eyebrow">Citizen workspace</p>
             <h1 id="notifications-title" className="auth-title">Notifications</h1>
-            <p className="auth-copy">{unreadCount} unread notification{unreadCount === 1 ? "" : "s"}.</p>
+            <p className="auth-copy">{unreadCount} unread on this page · {totalElements} total notification{totalElements === 1 ? "" : "s"}.</p>
           </div>
           <div className="dashboard-actions">
             <button className="secondary-link" type="button" onClick={handleMarkAllRead}
@@ -99,6 +113,15 @@ function NotificationsPage() {
               </li>
             ))}
           </ul>
+        )}
+        {totalPages > 1 && (
+          <nav className="dashboard-actions" aria-label="Notification pages">
+            <button className="secondary-link" type="button" onClick={() => setPage((current) => Math.max(0, current - 1))}
+              disabled={loading || page === 0}>Previous</button>
+            <span aria-live="polite">Page {page + 1} of {totalPages}</span>
+            <button className="secondary-link" type="button" onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
+              disabled={loading || page >= totalPages - 1}>Next</button>
+          </nav>
         )}
         <p className="auth-switch"><Link to="/dashboard">Back to dashboard</Link></p>
       </section>
