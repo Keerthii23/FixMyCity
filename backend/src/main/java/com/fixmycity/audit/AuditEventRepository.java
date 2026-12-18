@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AuditEventRepository extends JpaRepository<AuditEvent, Long> {
+    Page<AuditEvent> findAllByAction(AuditAction action, Pageable pageable);
     Page<AuditEvent> findAllByOrderByOccurredAtDesc(Pageable pageable);
 
     long countByActor_IdAndAction(Long actorId, AuditAction action);
