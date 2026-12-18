@@ -1,6 +1,7 @@
 import axios from "axios";
 
 export interface IssueCategory { id: number; name: string; slug: string; description: string; }
+export interface SimilarIssueSuggestion { id: number; title: string; status: string; createdAt: string; }
 export interface IssueLocationPayload { latitude: number; longitude: number; address: string; landmark?: string; }
 export interface CreateIssuePayload { title: string; description: string; categoryId: number; location?: IssueLocationPayload; }
 export interface IssuePage<T> { items: T[]; page: number; size: number; totalElements: number; totalPages: number; first: boolean; last: boolean; }
@@ -19,6 +20,13 @@ export async function getIssueCategories(): Promise<IssueCategory[]> {
   const response = await apiClient.get<IssueCategory[]>("/api/v1/categories");
   return response.data;
 }
+export async function findSimilarIssues(token: string, categoryId: number, query: string): Promise<SimilarIssueSuggestion[]> {
+  const response = await apiClient.get<SimilarIssueSuggestion[]>("/api/v1/issues/similar", {
+    headers: { Authorization: `Bearer ${token}` }, params: { categoryId, query }
+  });
+  return response.data;
+}
+
 export async function createIssue(token: string, payload: CreateIssuePayload): Promise<CreatedIssue> {
   const response = await apiClient.post<CreatedIssue>("/api/v1/issues", payload, {
     headers: { Authorization: `Bearer ${token}` }

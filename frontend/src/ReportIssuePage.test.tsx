@@ -3,13 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import ReportIssuePage from "./pages/ReportIssuePage";
-import { createIssue, getIssueCategories, uploadIssueAttachment } from "./services/issueService";
+import { createIssue, findSimilarIssues, getIssueCategories, uploadIssueAttachment } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({ accessToken: "test-token", user: { id: 7, fullName: "Test Citizen", email: "citizen@example.test", role: "CITIZEN" } })
 }));
 vi.mock("./services/issueService", () => ({
   createIssue: vi.fn(),
+  findSimilarIssues: vi.fn(),
   getIssueCategories: vi.fn(),
   uploadIssueAttachment: vi.fn()
 }));
@@ -51,6 +52,23 @@ describe("civic issue reporting form", () => {
       }
     }));
     expect(uploadIssueAttachment).not.toHaveBeenCalled();
+  });
+
+  it("checks for similar active reports without submitting a new issue", async () => {
+    vi.mocked(getIssueCategories).mockResolvedValue([
+      { id: 2, name: "Street Lighting", slug: "street-lighting", description: "Street lights" }
+    ]);
+    vi.mocked(findSimilarIssues).mockResolvedValue([
+      { id: 45, title: "Street light out near park", status: "IN_PROGRESS", createdAt: "2026-12-17T00:00:00Z" }
+    ]);
+    const user = userEvent.setup();
+    render(<MemoryRouter><ReportIssuePage /></MemoryRouter>);
+    await user.type(screen.getByLabelText(/issue title/i), "Street light out");
+    await user.selectOptions(await screen.findByLabelText(/category/i), "2");
+    await user.click(screen.getByRole("button", { name: /check for similar reports/i }));
+    expect(await screen.findByText(/Street light out near park/)).toBeInTheDocument();
+    expect(findSimilarIssues).toHaveBeenCalledWith("test-token", 2, "Street light out");
+    expect(createIssue).not.toHaveBeenCalled();
   });
 
   it("uploads selected evidence and retries without creating a duplicate issue", async () => {
