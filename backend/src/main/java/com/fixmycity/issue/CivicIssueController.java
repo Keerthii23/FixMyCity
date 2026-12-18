@@ -74,8 +74,9 @@ public class CivicIssueController {
     public IssueStatusHistoryPageResponse getMyIssueHistoryPage(@AuthenticationPrincipal Jwt jwt,
             @PathVariable Long issueId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return service.getMyIssueStatusHistoryPage(jwt.getSubject(), issueId, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) IssueStatus newStatus) {
+        return service.getMyIssueStatusHistoryPage(jwt.getSubject(), issueId, page, size, newStatus);
     }
 
     @PatchMapping("/{issueId}/status")
