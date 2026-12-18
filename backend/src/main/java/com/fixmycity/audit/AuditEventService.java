@@ -27,4 +27,14 @@ public class AuditEventService {
                 issue.getId(), "Issue status changed from " + previous + " to " + next + ".",
                 MDC.get("requestId")));
     }
+
+    public void recordAccountRegistered(UserAccount account) {
+        repository.save(new AuditEvent(account, AuditAction.ACCOUNT_REGISTERED, "USER_ACCOUNT",
+                account.getId(), "A citizen account was registered.", MDC.get("requestId")));
+    }
+
+    public void recordLoginSucceeded(UserAccount account) {
+        repository.save(new AuditEvent(account, AuditAction.LOGIN_SUCCEEDED, "USER_ACCOUNT",
+                account.getId(), "A user signed in successfully.", MDC.get("requestId")));
+    }
 }
