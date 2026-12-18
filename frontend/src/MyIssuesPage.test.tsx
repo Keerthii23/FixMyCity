@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues } from "./services/issueService";
+import { addIssueComment, getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -13,7 +13,7 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), addIssueComment: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
 
 const issue = {
@@ -68,6 +68,24 @@ describe("citizen issue history page", () => {
     expect(await screen.findByText("drain-photo.png")).toBeInTheDocument();
     expect(screen.getByText(/2.0 KB/)).toBeInTheDocument();
     expect(getIssueAttachments).toHaveBeenCalledWith("citizen-token", 12);
+  });
+
+  it("allows a citizen to add a follow-up comment to an active report", async () => {
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    vi.mocked(getMyIssueStatusHistory).mockResolvedValue([]);
+    vi.mocked(addIssueComment).mockResolvedValue({
+      id: 42, previousStatus: "IN_REVIEW", newStatus: "IN_REVIEW", comment: "The drain is still blocked.",
+      changedByName: "Test Citizen", changedAt: "2026-12-18T10:00:00Z"
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.type(screen.getByLabelText("Add a follow-up comment"), "The drain is still blocked.");
+    await user.click(screen.getByRole("button", { name: "Post follow-up" }));
+    expect(await screen.findByText("The drain is still blocked.")).toBeInTheDocument();
+    expect(addIssueComment).toHaveBeenCalledWith("citizen-token", 12, "The drain is still blocked.");
+    expect(screen.getByText("Your follow-up was added to the issue history.")).toBeInTheDocument();
+    expect(screen.getByText("IN REVIEW")).toBeInTheDocument();
   });
 
   it("loads and displays a status timeline", async () => {

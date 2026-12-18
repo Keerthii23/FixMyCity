@@ -11,6 +11,7 @@ import com.fixmycity.issue.dto.IssueLocationResponse;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import com.fixmycity.issue.dto.IssueCommentRequest;
 import com.fixmycity.issue.dto.SimilarIssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
 import com.fixmycity.notification.NotificationService;
@@ -82,6 +83,24 @@ public class CivicIssueService {
         CivicIssue issue = civicIssueRepository.findByIdAndReporterId(id, reporter.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
         return toResponse(issue);
+    }
+
+    public IssueStatusHistoryResponse addCitizenComment(String email, Long issueId, IssueCommentRequest request) {
+        UserAccount reporter = findEnabledUser(email);
+        if (reporter.getRole() != UserRole.CITIZEN) {
+            throw new AccessDeniedException("Only citizens can add follow-up comments to their reports.");
+        }
+        CivicIssue issue = civicIssueRepository.findByIdAndReporterId(issueId, reporter.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        if (issue.getStatus() == IssueStatus.RESOLVED || issue.getStatus() == IssueStatus.REJECTED) {
+            throw new IllegalArgumentException("Follow-up comments are available only while an issue is active.");
+        }
+        IssueStatus currentStatus = issue.getStatus();
+        IssueStatusHistory entry = historyRepository.saveAndFlush(new IssueStatusHistory(
+                issue, reporter, currentStatus, currentStatus, request.comment().trim()));
+        auditEventService.recordCitizenCommentAdded(issue, reporter);
+        return new IssueStatusHistoryResponse(entry.getId(), entry.getPreviousStatus(), entry.getNewStatus(),
+                entry.getComment(), entry.getChangedBy().getFullName(), entry.getChangedAt());
     }
 
     @Transactional(readOnly = true)
