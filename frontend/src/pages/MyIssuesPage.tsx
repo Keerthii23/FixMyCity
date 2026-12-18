@@ -160,7 +160,7 @@ function MyIssuesPage() {
         {!loading && !error && issues.length === 0 && (
           <div className="empty-state">
             <h2>{statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !createdFrom && !createdTo ? "No reports yet" : "No matching reports"}</h2>
-            <p>{statusFilter === "ALL" && priorityFilter === "ALL" && !createdFrom && !createdTo
+            <p>{statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !createdFrom && !createdTo
               ? "When you report a civic issue, it will appear here."
               : "Try changing or clearing your filters to see more reports."}</p>
             <Link to="/issues/new">Create a report</Link>
