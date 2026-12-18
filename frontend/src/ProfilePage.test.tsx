@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ProfilePage from "./pages/ProfilePage";
 
 const mocks = vi.hoisted(() => ({
@@ -26,6 +26,7 @@ vi.mock("./services/authService", () => ({
 
 describe("profile page", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
 
   it("saves the authenticated user's display name and updates session state", async () => {
     const updated = {
