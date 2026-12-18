@@ -6,4 +6,5 @@ public interface IssueStatusHistoryRepository extends JpaRepository<IssueStatusH
     long countByIssueId(Long issueId);
     java.util.List<IssueStatusHistory> findAllByIssue_IdOrderByChangedAtAscIdAsc(Long issueId);
     Page<IssueStatusHistory> findAllByIssue_Id(Long issueId, Pageable pageable);
+    Page<IssueStatusHistory> findAllByIssue_IdAndNewStatus(Long issueId, IssueStatus newStatus, Pageable pageable);
 }
