@@ -30,7 +30,8 @@ public class EmployeeIssueController {
             @RequestParam(required = false) IssuePriority priority,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String query,
-            @RequestParam(defaultValue = "false") boolean priorityFirst) {
-        return civicIssueService.getAssignedIssues(jwt.getSubject(), page, size, status, priority, categoryId, query, priorityFirst);
+            @RequestParam(defaultValue = "false") boolean priorityFirst,
+            @RequestParam(defaultValue = "false") boolean oldestFirst) {
+        return civicIssueService.getAssignedIssues(jwt.getSubject(), page, size, status, priority, categoryId, query, priorityFirst, oldestFirst);
     }
 }
