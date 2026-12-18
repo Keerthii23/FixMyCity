@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import type { CreatedIssue, IssuePage } from "../services/issueService";
+import { updateIssueStatus, type CreatedIssue, type IssuePage } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 type QueueRole = "EMPLOYEE" | "DEPARTMENT_ADMIN";
@@ -21,6 +21,7 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [updatingIssueId, setUpdatingIssueId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!accessToken || user?.role !== role) return;
@@ -33,6 +34,27 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [accessToken, page, user?.role, role, loadPage]);
+
+
+  async function handleStatusUpdate(issue: CreatedIssue, nextStatus: "IN_PROGRESS" | "RESOLVED") {
+    if (!accessToken) return;
+    setError("");
+    setUpdatingIssueId(issue.id);
+    const comment = nextStatus === "IN_PROGRESS"
+      ? "Work started by assigned staff."
+      : "Issue marked as resolved by assigned staff.";
+    try {
+      const updated = await updateIssueStatus(accessToken, issue.id, nextStatus, comment);
+      setResult((current) => current ? {
+        ...current,
+        items: current.items.map((item) => item.id === issue.id ? updated : item)
+      } : current);
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError));
+    } finally {
+      setUpdatingIssueId(null);
+    }
+  }
 
   if (!user || !accessToken) return <Navigate to="/login" replace />;
   if (user.role !== role) return <Navigate to="/dashboard" replace />;
@@ -71,6 +93,18 @@ function IssueQueuePage({ role, title, emptyTitle, emptyDescription, loadPage }:
                   <p className="issue-date">Department: {issue.assignedDepartmentName ?? "Not available"}</p>
                   <p className="issue-date">Assigned employee: {issue.assignedEmployeeName ?? "Not available"}</p>
                   <p className="issue-date">Reported {new Date(issue.createdAt).toLocaleDateString()}</p>
+                  {issue.status === "ASSIGNED" && (
+                    <button className="secondary-link" type="button" disabled={updatingIssueId === issue.id}
+                      onClick={() => void handleStatusUpdate(issue, "IN_PROGRESS")}>
+                      {updatingIssueId === issue.id ? "Updating…" : "Start work"}
+                    </button>
+                  )}
+                  {issue.status === "IN_PROGRESS" && (
+                    <button className="secondary-link" type="button" disabled={updatingIssueId === issue.id}
+                      onClick={() => void handleStatusUpdate(issue, "RESOLVED")}>
+                      {updatingIssueId === issue.id ? "Updating…" : "Mark resolved"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
