@@ -16,6 +16,7 @@ function DashboardPage() {
           <Link className="primary-link" to="/issues/new">Report a civic issue</Link>
           <Link className="secondary-link" to="/issues/mine">View my reports</Link>
           <Link className="secondary-link" to="/profile">Edit profile</Link>
+          <Link className="secondary-link" to="/notifications">Notifications</Link>
         </div>
         <button className="secondary-link signout-button" type="button" onClick={signOut}>Sign out</button>
       </section>
