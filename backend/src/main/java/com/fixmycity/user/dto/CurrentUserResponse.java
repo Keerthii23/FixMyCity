@@ -9,6 +9,7 @@ public record CurrentUserResponse(
         String fullName,
         String email,
         UserRole role,
-        Instant createdAt
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }

@@ -62,6 +62,6 @@ public class CurrentUserService {
 
     private CurrentUserResponse toResponse(UserAccount account) {
         return new CurrentUserResponse(account.getId(), account.getFullName(), account.getEmail(),
-                account.getRole(), account.getCreatedAt());
+                account.getRole(), account.getCreatedAt(), account.getUpdatedAt());
     }
 }
