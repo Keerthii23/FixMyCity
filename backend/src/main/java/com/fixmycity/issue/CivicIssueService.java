@@ -22,6 +22,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,15 +81,22 @@ public class CivicIssueService {
     }
 
     @Transactional(readOnly = true)
-    public IssuePageResponse searchMyIssues(String email, IssueStatus status, Long categoryId, int page, int size) {
+    public IssuePageResponse searchMyIssues(String email, IssueStatus status, Long categoryId, IssuePriority priority,
+                                            Instant createdFrom, Instant createdTo, int page, int size) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
+        if (createdFrom != null && createdTo != null && createdFrom.isAfter(createdTo)) {
+            throw new IllegalArgumentException("createdFrom must be earlier than or equal to createdTo.");
+        }
         UserAccount reporter = findEnabledUser(email);
         Specification<CivicIssue> specification = (root, query, criteriaBuilder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             predicates.add(criteriaBuilder.equal(root.get("reporter").get("id"), reporter.getId()));
             if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
             if (categoryId != null) predicates.add(criteriaBuilder.equal(root.get("category").get("id"), categoryId));
+            if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            if (createdFrom != null) predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
+            if (createdTo != null) predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("createdAt"), createdTo));
             return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
         Page<CivicIssue> result = civicIssueRepository.findAll(specification,

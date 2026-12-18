@@ -1,11 +1,14 @@
 # Citizen issue search and pagination
 
-Authenticated citizens can call `GET /api/v1/issues/mine/search` to retrieve a paginated view of their own reports.
+Authenticated citizens can call GET /api/v1/issues/mine/search to retrieve a paginated view of their own reports.
 
 Supported query parameters:
-- `page`: zero-based page index (default 0).
-- `size`: page size from 1 to 50 (default 20).
-- `status`: optional issue status enum.
-- `categoryId`: optional category ID.
+- page: zero-based page index (default 0).
+- size: page size from 1 to 50 (default 20).
+- status: optional issue status enum.
+- categoryId: optional category ID.
+- priority: optional issue priority enum (LOW, MEDIUM, HIGH, URGENT).
+- createdFrom: optional inclusive ISO-8601 timestamp lower bound.
+- createdTo: optional inclusive ISO-8601 timestamp upper bound.
 
-Results are sorted newest first. The response includes items, page, size, total element count, total page count, and first/last flags. The reporter ID is always taken from the authenticated token, so filters cannot expose another citizen's issues.
+The createdFrom timestamp must not be later than createdTo. Results are sorted newest first. Filters are combined with AND semantics and always remain scoped to the authenticated reporter, so no filter combination can expose another citizen's issues. The response includes items, page, size, total element count, total page count, and first/last flags.
