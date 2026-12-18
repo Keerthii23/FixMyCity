@@ -40,7 +40,7 @@ describe("department issue queue page", () => {
     expect(screen.getByText(/Assigned employee: Field Employee/)).toBeInTheDocument();
     expect(screen.getByText(/Department: Sanitation/)).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Resolution target" })).toBeInTheDocument();
-    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10, undefined, undefined, undefined, undefined);
+    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10, undefined, undefined, undefined, undefined, undefined);
   });
 
   it("filters the department queue by status and priority", async () => {
@@ -51,9 +51,9 @@ describe("department issue queue page", () => {
     render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
     await screen.findByRole("heading", { name: "Department issue queue" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter department issues by status" }), "IN_PROGRESS");
-    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", undefined, undefined, undefined));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", undefined, undefined, undefined, undefined));
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter department issues by priority" }), "HIGH");
-    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", "HIGH", undefined, undefined));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, "IN_PROGRESS", "HIGH", undefined, undefined, undefined));
   });
 
   it("searches department issues by title or description", async () => {
@@ -63,7 +63,7 @@ describe("department issue queue page", () => {
     await screen.findByRole("heading", { name: "Department issue queue" });
     await user.type(screen.getByRole("searchbox", { name: "Search department issues" }), "blocked footpath");
     await user.click(screen.getByRole("button", { name: "Search queue" }));
-    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, undefined, undefined, "blocked footpath", undefined));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, undefined, undefined, "blocked footpath", undefined, undefined));
   });
 
   it("filters the department queue by category", async () => {
@@ -74,7 +74,20 @@ describe("department issue queue page", () => {
     render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
     await screen.findByRole("heading", { name: "Department issue queue" });
     await user.selectOptions(screen.getByRole("combobox", { name: "Filter department issues by category" }), "2");
-    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, undefined, undefined, undefined, 2));
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith("department-token", 0, 10, undefined, undefined, undefined, 2, undefined));
+  });
+
+  it("sorts the department queue oldest first when selected", async () => {
+    vi.mocked(getDepartmentIssues).mockResolvedValue({
+      items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><DepartmentIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Department issue queue" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sort issues by age" }), "OLDEST");
+    await waitFor(() => expect(getDepartmentIssues).toHaveBeenLastCalledWith(
+      "department-token", 0, 10, undefined, undefined, undefined, undefined, true
+    ));
   });
 
   it("shows an empty state for an unassigned department administrator", async () => {
