@@ -1,0 +1,65 @@
+package com.fixmycity.audit;
+
+import com.fixmycity.user.UserAccount;
+import com.fixmycity.user.UserAccountRepository;
+import com.fixmycity.user.UserRole;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class AuditEventControllerTest {
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PasswordEncoder encoder;
+
+    @Test
+    void systemAdministratorCanReadPagedAuditEvents() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/audit-events?page=0&size=10")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN")))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void citizenCannotReadAuditEvents() throws Exception {
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        mockMvc.perform(get("/api/v1/admin/audit-events")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void auditPageRejectsUnboundedPageSizes() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/audit-events?size=101")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    private UserAccount createUser(UserRole role) {
+        String email = "audit-" + java.util.UUID.randomUUID() + "@example.test";
+        return users.saveAndFlush(new UserAccount("Audit Test User", email,
+                encoder.encode("Strong-Password-123!"), role));
+    }
+}
