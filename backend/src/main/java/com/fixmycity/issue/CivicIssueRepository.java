@@ -11,6 +11,7 @@ public interface CivicIssueRepository extends JpaRepository<CivicIssue, Long>, J
     List<CivicIssue> findAllByReporterIdOrderByCreatedAtDesc(Long reporterId);
     Optional<CivicIssue> findByIdAndReporterId(Long issueId, Long reporterId);
     Page<CivicIssue> findAllByAssignedEmployee_IdOrderByCreatedAtDesc(Long employeeId, Pageable pageable);
+    Page<CivicIssue> findAllByAssignedDepartment_IdOrderByCreatedAtDesc(Long departmentId, Pageable pageable);
     long countByStatus(IssueStatus status);
     long countByAssignedDepartment_IdAndStatus(Long departmentId, IssueStatus status);
 }

@@ -1,0 +1,11 @@
+# Department Assigned-Issues Queue
+
+Department administrators can list issues assigned to their own department.
+
+GET /api/v1/department/issues/mine
+
+Query parameters:
+- page: zero-based page index, default 0.
+- size: page size from 1 to 50, default 20.
+
+The service derives the department from the authenticated department administrator account. A department administrator without a department assignment receives an empty page. The query never accepts a department ID from the caller, preventing cross-department data access.
