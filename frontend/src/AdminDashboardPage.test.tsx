@@ -15,7 +15,10 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/adminDashboardService", () => ({ getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown }));
+vi.mock("./services/adminDashboardService", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./services/adminDashboardService")>();
+  return { ...actual, getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown };
+});
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load dashboard." }));
 
 describe("admin dashboard page", () => {
