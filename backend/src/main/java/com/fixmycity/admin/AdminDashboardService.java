@@ -41,14 +41,14 @@ public class AdminDashboardService {
             Map<IssueStatus, Long> counts = new EnumMap<>(IssueStatus.class);
             for (IssueStatus status : IssueStatus.values()) counts.put(status, issueRepository.countByStatus(status));
             long totalIssues = counts.values().stream().mapToLong(Long::longValue).sum();
-            return new AdminDashboardOverview(totalIssues, userRepository.count(), counts,
+            return new AdminDashboardOverview(totalIssues, userRepository.count(), getRoleCounts(null), counts,
                     "SYSTEM_WIDE", null, null, Instant.now());
         }
         if (actor.getRole() != UserRole.DEPARTMENT_ADMIN) {
             throw new AccessDeniedException("Only administrators can view dashboard metrics.");
         }
         if (actor.getDepartment() == null) {
-            return new AdminDashboardOverview(0, 0, emptyCounts(), "DEPARTMENT_UNASSIGNED", null, null, Instant.now());
+            return new AdminDashboardOverview(0, 0, emptyRoleCounts(), emptyCounts(), "DEPARTMENT_UNASSIGNED", null, null, Instant.now());
         }
         Long departmentId = actor.getDepartment().getId();
         Map<IssueStatus, Long> counts = new EnumMap<>(IssueStatus.class);
@@ -56,7 +56,7 @@ public class AdminDashboardService {
             counts.put(status, issueRepository.countByAssignedDepartment_IdAndStatus(departmentId, status));
         }
         long totalIssues = counts.values().stream().mapToLong(Long::longValue).sum();
-        return new AdminDashboardOverview(totalIssues, userRepository.countByDepartment_Id(departmentId),
+        return new AdminDashboardOverview(totalIssues, userRepository.countByDepartment_Id(departmentId), getRoleCounts(departmentId),
                 counts, "DEPARTMENT", departmentId, actor.getDepartment().getName(), Instant.now());
     }
 
@@ -106,6 +106,22 @@ public class AdminDashboardService {
         Map<Integer, Long> ratingCounts = new LinkedHashMap<>();
         for (int rating = 1; rating <= 5; rating++) ratingCounts.put(rating, 0L);
         return new FeedbackSummary(0, 0.0, ratingCounts);
+    }
+
+    private Map<UserRole, Long> getRoleCounts(Long departmentId) {
+        Map<UserRole, Long> counts = new EnumMap<>(UserRole.class);
+        for (UserRole role : UserRole.values()) {
+            counts.put(role, departmentId == null
+                    ? userRepository.countByRole(role)
+                    : userRepository.countByDepartment_IdAndRole(departmentId, role));
+        }
+        return counts;
+    }
+
+    private Map<UserRole, Long> emptyRoleCounts() {
+        Map<UserRole, Long> counts = new EnumMap<>(UserRole.class);
+        for (UserRole role : UserRole.values()) counts.put(role, 0L);
+        return counts;
     }
 
     private Map<IssueStatus, Long> emptyCounts() {
