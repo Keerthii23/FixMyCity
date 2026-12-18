@@ -45,8 +45,9 @@ class IssueStatusWorkflowControllerTest {
         CivicIssue issue = createIssue(citizen);
         issue.assignTo(employee);
         issue = issues.saveAndFlush(issue);
+        Long issueId = issue.getId();
 
-        mockMvc.perform(patch("/api/v1/issues/{id}/status", issue.getId())
+        mockMvc.perform(patch("/api/v1/issues/{id}/status", issueId)
                         .with(jwt().jwt(token -> token.subject(employee.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -56,9 +57,9 @@ class IssueStatusWorkflowControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
-        assertThat(history.countByIssueId(issue.getId())).isEqualTo(1);
+        assertThat(history.countByIssueId(issueId)).isEqualTo(1);
         assertThat(auditEvents.findAll().stream()
-                .filter(event -> issue.getId().equals(event.getResourceId()))
+                .filter(event -> issueId.equals(event.getResourceId()))
                 .map(AuditEvent::getAction).map(Enum::name))
                 .contains("ISSUE_STATUS_CHANGED");
     }
@@ -99,7 +100,7 @@ class IssueStatusWorkflowControllerTest {
         Department otherDepartment = createDepartment();
         UserAccount departmentAdmin = createUser("dept-admin", UserRole.DEPARTMENT_ADMIN);
         departmentAdmin.assignDepartment(adminDepartment);
-        departmentAdmin = users.saveAndFlush(departmentAdmin);
+        users.saveAndFlush(departmentAdmin);
         UserAccount employee = createEmployee(otherDepartment);
         CivicIssue issue = createIssue(citizen);
         issue.assignTo(employee);
