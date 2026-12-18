@@ -84,3 +84,26 @@ export async function uploadIssueAttachment(
   );
   return response.data;
 }
+
+export interface CitizenIssueFilters {
+  status?: string;
+  priority?: string;
+  page?: number;
+  size?: number;
+}
+
+export async function searchMyIssues(
+  token: string,
+  filters: CitizenIssueFilters = {}
+): Promise<IssuePage<CreatedIssue>> {
+  const response = await apiClient.get<IssuePage<CreatedIssue>>("/api/v1/issues/mine/search", {
+    headers: { Authorization: `Bearer ${token}` },
+    params: {
+      page: filters.page ?? 0,
+      size: filters.size ?? 10,
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.priority ? { priority: filters.priority } : {})
+    }
+  });
+  return response.data;
+}
