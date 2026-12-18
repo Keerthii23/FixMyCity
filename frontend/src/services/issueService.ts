@@ -41,18 +41,18 @@ export async function getMyIssues(token: string): Promise<CreatedIssue[]> {
   return response.data;
 }
 
-export async function getEmployeeIssues(token: string, page = 0, size = 10, status?: string, priority?: string, query?: string): Promise<IssuePage<CreatedIssue>> {
+export async function getEmployeeIssues(token: string, page = 0, size = 10, status?: string, priority?: string, query?: string, categoryId?: number): Promise<IssuePage<CreatedIssue>> {
   const response = await apiClient.get<IssuePage<CreatedIssue>>(
     "/api/v1/employee/issues/mine",
-    { headers: { Authorization: `Bearer ${token}` }, params: { page, size, ...(status ? { status } : {}), ...(priority ? { priority } : {}), ...(query ? { query } : {}) } }
+    { headers: { Authorization: `Bearer ${token}` }, params: { page, size, ...(status ? { status } : {}), ...(priority ? { priority } : {}), ...(query ? { query } : {}), ...(categoryId !== undefined ? { categoryId } : {}) } }
   );
   return response.data;
 }
 
-export async function getDepartmentIssues(token: string, page = 0, size = 10, status?: string, priority?: string): Promise<IssuePage<CreatedIssue>> {
+export async function getDepartmentIssues(token: string, page = 0, size = 10, status?: string, priority?: string, query?: string, categoryId?: number): Promise<IssuePage<CreatedIssue>> {
   const response = await apiClient.get<IssuePage<CreatedIssue>>(
     "/api/v1/department/issues/mine",
-    { headers: { Authorization: `Bearer ${token}` }, params: { page, size, ...(status ? { status } : {}), ...(priority ? { priority } : {}) } }
+    { headers: { Authorization: `Bearer ${token}` }, params: { page, size, ...(status ? { status } : {}), ...(priority ? { priority } : {}), ...(query ? { query } : {}), ...(categoryId !== undefined ? { categoryId } : {}) } }
   );
   return response.data;
 }
