@@ -19,3 +19,6 @@ Each event stores the actor account ID, actor role (read from the account when q
 - Does not expose passwords, email addresses, report descriptions, or unnecessary personal data.
 
 The application exposes no update or delete endpoint for audit events. Production deployments should additionally restrict database credentials and retain backups.
+
+
+Administrators may narrow the paginated audit feed by action, for example `GET /api/v1/admin/audit-events?action=ISSUE_CREATED&page=0&size=20`. The action must match an `AuditAction` enum value. Omitting the parameter returns all recorded actions.

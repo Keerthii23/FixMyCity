@@ -25,6 +25,7 @@ class AuditEventControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserAccountRepository users;
     @Autowired private PasswordEncoder encoder;
+    @Autowired private AuditEventRepository auditEvents;
 
     @Test
     void systemAdministratorCanReadPagedAuditEvents() throws Exception {
@@ -55,6 +56,23 @@ class AuditEventControllerTest {
                         .with(jwt().jwt(token -> token.subject(admin.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void systemAdministratorCanFilterAuditEventsByAction() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        AuditEvent createdEvent = auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.ISSUE_CREATED, "CIVIC_ISSUE", 41L,
+                "Issue created.", null));
+        AuditEvent loginEvent = auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.LOGIN_SUCCEEDED, "USER_ACCOUNT", admin.getId(),
+                "Login succeeded.", null));
+
+        mockMvc.perform(get("/api/v1/admin/audit-events?action=ISSUE_CREATED&page=0&size=10")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN")))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == " + createdEvent.getId() + ")]").isNotEmpty())
+                .andExpect(jsonPath("$.content[?(@.id == " + loginEvent.getId() + ")]").isEmpty());
     }
 
     private UserAccount createUser(UserRole role) {

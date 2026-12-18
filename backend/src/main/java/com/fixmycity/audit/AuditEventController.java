@@ -20,7 +20,8 @@ public class AuditEventController {
     @GetMapping
     public AuditEventPageResponse getRecentEvents(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return queryService.getRecentEvents(page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) AuditAction action) {
+        return queryService.getRecentEvents(page, size, action);
     }
 }
