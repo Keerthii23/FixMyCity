@@ -3,9 +3,12 @@ import axios from "axios";
 export interface IssueCategory { id: number; name: string; slug: string; description: string; }
 export interface IssueLocationPayload { latitude: number; longitude: number; address: string; landmark?: string; }
 export interface CreateIssuePayload { title: string; description: string; categoryId: number; location?: IssueLocationPayload; }
+export interface IssuePage<T> { items: T[]; page: number; size: number; totalElements: number; totalPages: number; first: boolean; last: boolean; }
 export interface CreatedIssue {
   id: number; title: string; description: string; categoryId: number; categoryName: string;
-  reporterId: number; status: string; priority: string; createdAt: string; updatedAt: string;
+  reporterId: number; assignedEmployeeId?: number | null; assignedEmployeeName?: string | null;
+  assignedDepartmentId?: number | null; assignedDepartmentName?: string | null;
+  status: string; priority: string; createdAt: string; updatedAt: string;
   location?: IssueLocationPayload;
 }
 const apiClient = axios.create({
@@ -26,5 +29,13 @@ export async function getMyIssues(token: string): Promise<CreatedIssue[]> {
   const response = await apiClient.get<CreatedIssue[]>("/api/v1/issues/mine", {
     headers: { Authorization: `Bearer ${token}` }
   });
+  return response.data;
+}
+
+export async function getEmployeeIssues(token: string, page = 0, size = 10): Promise<IssuePage<CreatedIssue>> {
+  const response = await apiClient.get<IssuePage<CreatedIssue>>(
+    `/api/v1/employee/issues/mine?page=${page}&size=${size}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
   return response.data;
 }
