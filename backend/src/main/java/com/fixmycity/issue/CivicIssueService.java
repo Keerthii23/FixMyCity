@@ -107,6 +107,7 @@ public class CivicIssueService {
         issue.changeStatus(request.status());
         CivicIssue saved = civicIssueRepository.saveAndFlush(issue);
         historyRepository.saveAndFlush(new IssueStatusHistory(saved, actor, previous, request.status(), request.comment()));
+        notificationService.createIssueStatusChanged(saved, previous, request.status());
         return toResponse(saved);
     }
 
