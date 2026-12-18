@@ -18,3 +18,8 @@ The paginated inbox accepts `unreadOnly=true` to return only unread notification
 
 
 The paginated inbox accepts an optional `type` query parameter using a `NotificationType` enum value. The type filter can be combined with `unreadOnly=true`; both filters are applied within the authenticated recipient's inbox before pagination. The citizen UI provides an all-types, issue-status, or general filter.
+
+
+## Unread counts by type
+
+`GET /api/v1/notifications/unread-count/by-type` returns an `unreadByType` object keyed by notification type. Counts include only unread notifications belonging to the authenticated recipient. Every supported notification type is included; types with no unread items have a count of zero. This endpoint can be used to display category-specific inbox badges without downloading the notification list.
