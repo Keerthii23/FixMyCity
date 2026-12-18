@@ -68,7 +68,7 @@ class CitizenIssueSearchControllerTest {
         IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
         CivicIssue matching = issues.saveAndFlush(new CivicIssue("Unique Beacon Marker", "A unique beacon marker is damaged near the crossing.", category, other));
         issues.saveAndFlush(new CivicIssue("Unrelated Drain Marker", "An unrelated drainage marker.", category, other));
-        mockMvc.perform(get("/api/v1/issues/similar?categoryId=" + category.getId() + "&query=unique%20beacon")
+        mockMvc.perform(get("/api/v1/issues/similar").param("categoryId", category.getId().toString()).param("query", "unique beacon")
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
                 .andExpect(status().isOk())
