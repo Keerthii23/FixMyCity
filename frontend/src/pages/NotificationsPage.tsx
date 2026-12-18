@@ -73,7 +73,13 @@ function NotificationsPage() {
     try {
       await markAllNotificationsRead(token);
       setUnreadCount(0);
-      setNotifications((current) => current.map((item) => ({ ...item, read: true, readAt: new Date().toISOString() })));
+      if (unreadOnly) {
+        setNotifications([]);
+        setTotalElements(0);
+        setTotalPages(0);
+      } else {
+        setNotifications((current) => current.map((item) => ({ ...item, read: true, readAt: new Date().toISOString() })));
+      }
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
     } finally {
