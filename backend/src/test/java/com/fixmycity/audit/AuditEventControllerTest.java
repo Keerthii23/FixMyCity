@@ -61,9 +61,9 @@ class AuditEventControllerTest {
     @Test
     void systemAdministratorCanFilterAuditEventsByAction() throws Exception {
         UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
-        auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.ISSUE_CREATED, "CIVIC_ISSUE", 41L,
+        AuditEvent createdEvent = auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.ISSUE_CREATED, "CIVIC_ISSUE", 41L,
                 "Issue created.", null));
-        auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.LOGIN_SUCCEEDED, "USER_ACCOUNT", admin.getId(),
+        AuditEvent loginEvent = auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.LOGIN_SUCCEEDED, "USER_ACCOUNT", admin.getId(),
                 "Login succeeded.", null));
 
         mockMvc.perform(get("/api/v1/admin/audit-events?action=ISSUE_CREATED&page=0&size=10")
@@ -71,8 +71,8 @@ class AuditEventControllerTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN")))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].action").value("ISSUE_CREATED"));
+                .andExpect(jsonPath("$.content[?(@.id == " + createdEvent.getId() + ")]").isNotEmpty())
+                .andExpect(jsonPath("$.content[?(@.id == " + loginEvent.getId() + ")]").isEmpty());
     }
 
     private UserAccount createUser(UserRole role) {
