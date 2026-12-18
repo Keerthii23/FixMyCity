@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +31,7 @@ class DepartmentIssueControllerTest {
     @Autowired private DepartmentRepository departments;
     @Autowired private CivicIssueRepository issues;
     @Autowired private PasswordEncoder encoder;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @Test
     void departmentAdminSeesOnlyIssuesAssignedToTheirDepartment() throws Exception {
@@ -127,6 +129,31 @@ class DepartmentIssueControllerTest {
                         .with(jwt().jwt(token -> token.subject(employee.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void departmentQueueCanPrioritizeUrgentIssuesWhenRequested() throws Exception {
+        Department department = createDepartment();
+        UserAccount admin = createUser(UserRole.DEPARTMENT_ADMIN);
+        admin.assignDepartment(department);
+        users.saveAndFlush(admin);
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue olderMedium = new CivicIssue("Older medium priority", "Normal urgency.", category, citizen);
+        olderMedium.assignTo(employee);
+        olderMedium = issues.saveAndFlush(olderMedium);
+        CivicIssue newerUrgent = new CivicIssue("Newer urgent priority", "Needs immediate attention.", category, citizen);
+        newerUrgent.assignTo(employee);
+        newerUrgent = issues.saveAndFlush(newerUrgent);
+        jdbcTemplate.update("update civic_issues set priority = 'URGENT' where id = ?", newerUrgent.getId());
+        mockMvc.perform(get("/api/v1/department/issues/mine?priorityFirst=true&page=0&size=10")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(newerUrgent.getId()))
+                .andExpect(jsonPath("$.items[0].priority").value("URGENT"))
+                .andExpect(jsonPath("$.items[1].id").value(olderMedium.getId()));
     }
 
     private Department createDepartment() {
