@@ -15,7 +15,7 @@ vi.mock("./context/AuthContext", () => ({
     authenticate: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ updateIssueStatus: mocks.updateIssueStatus, getAssignedIssueStatusHistory: mocks.getAssignedIssueStatusHistory }));
+vi.mock("./services/issueService", () => ({ updateIssueStatus: mocks.updateIssueStatus, getAssignedIssueStatusHistory: mocks.getAssignedIssueStatusHistory, getIssueAttachments: mocks.getIssueAttachments, uploadIssueAttachment: mocks.uploadIssueAttachment }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to update issue status." }));
 
 const assignedIssue: CreatedIssue = {
