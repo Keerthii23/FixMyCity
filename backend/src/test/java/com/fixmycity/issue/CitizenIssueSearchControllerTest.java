@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -58,6 +59,33 @@ class CitizenIssueSearchControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].status").value("OPEN"));
+    }
+
+    @Test
+    void similarIssueSuggestionsReturnOnlySafeFieldsForMatchingOpenReports() throws Exception {
+        UserAccount citizen = createCitizen("similar-search");
+        UserAccount other = createCitizen("similar-owner");
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue matching = issues.saveAndFlush(new CivicIssue("Unique Beacon Marker", "A unique beacon marker is damaged near the crossing.", category, other));
+        issues.saveAndFlush(new CivicIssue("Unrelated Drain Marker", "An unrelated drainage marker.", category, other));
+        mockMvc.perform(get("/api/v1/issues/similar").param("categoryId", category.getId().toString()).param("query", "unique beacon")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(matching.getId()))
+                .andExpect(jsonPath("$[0].title").value("Unique Beacon Marker"))
+                .andExpect(jsonPath("$[0].description").doesNotExist())
+                .andExpect(jsonPath("$[0].reporterId").doesNotExist());
+    }
+
+    @Test
+    void similarIssueSuggestionsRequireMeaningfulSearchText() throws Exception {
+        UserAccount citizen = createCitizen("similar-short");
+        mockMvc.perform(get("/api/v1/issues/similar?categoryId=1&query=ab")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
