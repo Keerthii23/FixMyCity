@@ -8,6 +8,7 @@ import com.fixmycity.issue.dto.IssueLocationRequest;
 import com.fixmycity.issue.dto.IssueLocationResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
+import com.fixmycity.notification.NotificationService;
 import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
@@ -26,19 +27,22 @@ public class CivicIssueService {
     private final UserAccountRepository userAccountRepository;
     private final IssueStatusHistoryRepository historyRepository;
     private final IssueLocationRepository locationRepository;
+    private final NotificationService notificationService;
 
     public CivicIssueService(
             CivicIssueRepository civicIssueRepository,
             IssueCategoryRepository issueCategoryRepository,
             UserAccountRepository userAccountRepository,
             IssueStatusHistoryRepository historyRepository,
-            IssueLocationRepository locationRepository
+            IssueLocationRepository locationRepository,
+            NotificationService notificationService
     ) {
         this.civicIssueRepository = civicIssueRepository;
         this.issueCategoryRepository = issueCategoryRepository;
         this.userAccountRepository = userAccountRepository;
         this.historyRepository = historyRepository;
         this.locationRepository = locationRepository;
+        this.notificationService = notificationService;
     }
 
     public IssueResponse createIssue(String email, CreateIssueRequest request) {
@@ -85,6 +89,7 @@ public class CivicIssueService {
         historyRepository.saveAndFlush(new IssueStatusHistory(
                 saved, actor, previous, request.status(), request.comment()
         ));
+        notificationService.createIssueStatusChanged(saved, previous, request.status());
         return toResponse(saved);
     }
 
