@@ -1,6 +1,7 @@
 import axios from "axios";
 
 export interface CategoryIssueCount { categoryName: string; issueCount: number; }
+export interface AdminFeedbackSummary { totalResponses: number; averageRating: number; ratingCounts: Record<string, number>; }
 
 export interface AdminDashboardOverview {
   totalIssues: number;
@@ -43,6 +44,13 @@ export function buildAdminDashboardCsv(overview: AdminDashboardOverview, categor
 
 export async function getAdminCategoryBreakdown(token: string): Promise<CategoryIssueCount[]> {
   const response = await apiClient.get<CategoryIssueCount[]>("/api/v1/admin/dashboard/category-breakdown", {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
+export async function getAdminFeedbackSummary(token: string): Promise<AdminFeedbackSummary> {
+  const response = await apiClient.get<AdminFeedbackSummary>("/api/v1/admin/dashboard/feedback-summary", {
     headers: { Authorization: `Bearer ${token}` }
   });
   return response.data;

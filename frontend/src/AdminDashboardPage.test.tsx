@@ -5,7 +5,7 @@ import AdminDashboardPage from "./pages/AdminDashboardPage";
 import { buildAdminDashboardCsv } from "./services/adminDashboardService";
 import { getAdminDashboard } from "./services/adminDashboardService";
 
-const mocks = vi.hoisted(() => ({ getAdminDashboard: vi.fn(), getAdminCategoryBreakdown: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getAdminDashboard: vi.fn(), getAdminCategoryBreakdown: vi.fn(), getAdminFeedbackSummary: vi.fn() }));
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
     accessToken: "admin-token",
@@ -17,7 +17,7 @@ vi.mock("./context/AuthContext", () => ({
 }));
 vi.mock("./services/adminDashboardService", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./services/adminDashboardService")>();
-  return { ...actual, getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown };
+  return { ...actual, getAdminDashboard: mocks.getAdminDashboard, getAdminCategoryBreakdown: mocks.getAdminCategoryBreakdown, getAdminFeedbackSummary: mocks.getAdminFeedbackSummary };
 });
 vi.mock("./services/authService", () => ({ getApiErrorMessage: () => "Unable to load dashboard." }));
 
@@ -35,8 +35,21 @@ describe("admin dashboard page", () => {
     expect(csv).toContain('"Total issues","3"');
   });
 
+  it("renders department-scoped feedback counts and rating distribution", async () => {
+    mocks.getAdminCategoryBreakdown.mockResolvedValue([]);
+    mocks.getAdminDashboard.mockResolvedValue({ totalIssues: 0, totalAccounts: 0, issuesByStatus: {}, scope: "DEPARTMENT", departmentId: 9, departmentName: "Public Works", generatedAt: "2026-12-18T08:00:00Z" });
+    mocks.getAdminFeedbackSummary.mockResolvedValue({ totalResponses: 3, averageRating: 4.33, ratingCounts: { "1": 0, "2": 0, "3": 1, "4": 0, "5": 2 } });
+    render(<MemoryRouter><AdminDashboardPage /></MemoryRouter>);
+    expect(await screen.findByText("4.33 / 5")).toBeInTheDocument();
+    expect(screen.getByText("Responses")).toBeInTheDocument();
+    expect(screen.getByText("3 stars")).toBeInTheDocument();
+    expect(screen.getByText("2 stars")).toBeInTheDocument();
+    expect(mocks.getAdminFeedbackSummary).toHaveBeenCalledWith("admin-token");
+  });
+
   it("renders department-scoped metrics returned by the API", async () => {
     mocks.getAdminCategoryBreakdown.mockResolvedValue([{ categoryName: "Street Lighting", issueCount: 8 }]);
+    mocks.getAdminFeedbackSummary.mockResolvedValue({ totalResponses: 6, averageRating: 4.5, ratingCounts: { "1": 0, "2": 0, "3": 1, "4": 1, "5": 4 } });
     mocks.getAdminDashboard.mockResolvedValue({
       totalIssues: 14,
       totalAccounts: 6,
@@ -60,6 +73,7 @@ describe("admin dashboard page", () => {
 
   it("shows an explicit empty department scope when no department is assigned", async () => {
     mocks.getAdminCategoryBreakdown.mockResolvedValue([]);
+    mocks.getAdminFeedbackSummary.mockResolvedValue({ totalResponses: 0, averageRating: 0, ratingCounts: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0 } });
     mocks.getAdminDashboard.mockResolvedValue({
       totalIssues: 0,
       totalAccounts: 0,
