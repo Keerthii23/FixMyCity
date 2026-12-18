@@ -69,7 +69,17 @@ function MyIssuesPage() {
     setPage(0);
   }
 
-  function updateCategoryFilter(value: string) {\n    setCategoryFilter(value);\n    setPage(0);\n  }\n\n  function updateCreatedFrom(value: string) {
+  function updateCategoryFilter(value: string) {
+    setCategoryFilter(value);
+    setPage(0);
+  }
+
+  function updateCategoryFilter(value: string) {
+    setCategoryFilter(value);
+    setPage(0);
+  }
+
+  function updateCreatedFrom(value: string) {
     setCreatedFrom(value);
     setPage(0);
   }
@@ -82,6 +92,7 @@ function MyIssuesPage() {
   function clearFilters() {
     setStatusFilter("ALL");
     setPriorityFilter("ALL");
+    setCategoryFilter("ALL");
     setCreatedFrom("");
     setCreatedTo("");
     setPage(0);
@@ -124,6 +135,16 @@ function MyIssuesPage() {
             </select>
           </label>
           <label>
+            Category
+            <select aria-label="Filter by category" value={categoryFilter}
+              onChange={(event) => updateCategoryFilter(event.target.value)}>
+              <option value="ALL">All categories</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             Submitted from
             <input aria-label="Filter submitted from" type="date" value={createdFrom}
               max={createdTo || undefined} onChange={(event) => updateCreatedFrom(event.target.value)} />
@@ -136,7 +157,8 @@ function MyIssuesPage() {
           <button className="secondary-link" type="button"
             disabled={statusFilter === "ALL" && priorityFilter === "ALL" && categoryFilter === "ALL" && !createdFrom && !createdTo}
             onClick={clearFilters}>Clear filters</button>
-          <span>{totalElements} report{totalElements === 1 ? "" : "s"}</span>\n          {categoryLoadError && <span role="status">{categoryLoadError}</span>}
+          <span>{totalElements} report{totalElements === 1 ? "" : "s"}</span>
+          {categoryLoadError && <span role="status">{categoryLoadError}</span>}
         </div>
         {loading && <p role="status" className="history-message">Loading your reports…</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
