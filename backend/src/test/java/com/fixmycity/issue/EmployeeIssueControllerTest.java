@@ -29,6 +29,7 @@ class EmployeeIssueControllerTest {
     @Autowired private IssueCategoryRepository categories;
     @Autowired private DepartmentRepository departments;
     @Autowired private CivicIssueRepository issues;
+    @Autowired private IssueStatusHistoryRepository history;
     @Autowired private PasswordEncoder encoder;
 
     @Test
@@ -76,6 +77,48 @@ class EmployeeIssueControllerTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
                 .andExpect(status().isBadRequest());
     }
+
+
+    @Test
+    void employeeCanReadHistoryForTheirAssignedIssue() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = new CivicIssue("History visible to assignee", "Assigned issue history.", category, citizen);
+        issue.changeStatus(IssueStatus.IN_REVIEW);
+        issue.assignTo(employee);
+        issue = issues.saveAndFlush(issue);
+        history.saveAndFlush(new IssueStatusHistory(issue, employee, IssueStatus.IN_REVIEW,
+                IssueStatus.ASSIGNED, "Work assigned to employee."));
+
+        mockMvc.perform(get("/api/v1/employee/issues/" + issue.getId() + "/history")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].previousStatus").value("IN_REVIEW"))
+                .andExpect(jsonPath("$[0].newStatus").value("ASSIGNED"))
+                .andExpect(jsonPath("$[0].comment").value("Work assigned to employee."));
+    }
+
+    @Test
+    void employeeCannotReadHistoryForAnotherEmployeesIssue() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        UserAccount otherEmployee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = new CivicIssue("Private assignment history", "Belongs to another employee.", category, citizen);
+        issue.changeStatus(IssueStatus.IN_REVIEW);
+        issue.assignTo(otherEmployee);
+        issue = issues.saveAndFlush(issue);
+
+        mockMvc.perform(get("/api/v1/employee/issues/" + issue.getId() + "/history")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isNotFound());
+    }
+
 
     private Department createDepartment() {
         String suffix = String.valueOf(System.nanoTime() % 1_000_000_000L);

@@ -1,6 +1,8 @@
 package com.fixmycity.issue;
 
 import com.fixmycity.issue.dto.IssuePageResponse;
+import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -14,6 +16,12 @@ public class EmployeeIssueController {
     public EmployeeIssueController(CivicIssueService civicIssueService) {
         this.civicIssueService = civicIssueService;
     }
+    @GetMapping("/{issueId}/history")
+    public List<IssueStatusHistoryResponse> getAssignedIssueHistory(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long issueId) {
+        return civicIssueService.getAssignedIssueStatusHistory(jwt.getSubject(), issueId);
+    }
+
     @GetMapping("/mine")
     public IssuePageResponse getAssignedIssues(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
