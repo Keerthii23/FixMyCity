@@ -83,7 +83,10 @@ class IssueAttachmentControllerTest {
         mockMvc.perform(get("/api/v1/issues/{issueId}/attachments/{attachmentId}/content", issue.getId(), saved.getId())
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("image/png"));
+                .andExpect(content().contentType("image/png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")));
     }
 
     @Test
