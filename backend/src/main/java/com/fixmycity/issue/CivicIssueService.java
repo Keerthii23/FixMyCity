@@ -1,6 +1,7 @@
 package com.fixmycity.issue;
 
 import com.fixmycity.category.IssueCategory;
+import com.fixmycity.notification.NotificationService;
 import com.fixmycity.category.IssueCategoryRepository;
 import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.dto.CreateIssueRequest;
@@ -31,15 +32,18 @@ public class CivicIssueService {
     private final UserAccountRepository userAccountRepository;
     private final IssueStatusHistoryRepository historyRepository;
     private final IssueLocationRepository locationRepository;
+    private final NotificationService notificationService;
 
     public CivicIssueService(CivicIssueRepository civicIssueRepository, IssueCategoryRepository issueCategoryRepository,
                              UserAccountRepository userAccountRepository, IssueStatusHistoryRepository historyRepository,
-                             IssueLocationRepository locationRepository) {
+                             IssueLocationRepository locationRepository,
+                             NotificationService notificationService) {
         this.civicIssueRepository = civicIssueRepository;
         this.issueCategoryRepository = issueCategoryRepository;
         this.userAccountRepository = userAccountRepository;
         this.historyRepository = historyRepository;
         this.locationRepository = locationRepository;
+        this.notificationService = notificationService;
     }
 
     public IssueResponse createIssue(String email, CreateIssueRequest request) {
@@ -103,6 +107,7 @@ public class CivicIssueService {
         issue.changeStatus(request.status());
         CivicIssue saved = civicIssueRepository.saveAndFlush(issue);
         historyRepository.saveAndFlush(new IssueStatusHistory(saved, actor, previous, request.status(), request.comment()));
+        notificationService.createIssueStatusChanged(saved, previous, request.status());
         return toResponse(saved);
     }
 
