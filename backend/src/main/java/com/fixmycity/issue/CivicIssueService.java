@@ -243,7 +243,7 @@ public class CivicIssueService {
         };
         Page<CivicIssue> result = civicIssueRepository.findAll(specification,
                 PageRequest.of(page, size, priorityFirst
-                        ? Sort.by(Sort.Order.desc("priority"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+                        ? Sort.by(Sort.Order.desc("priorityRank"), Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
                         : Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
