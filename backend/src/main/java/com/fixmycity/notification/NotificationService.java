@@ -73,7 +73,7 @@ public class NotificationService {
 
     public NotificationReadAllResponse markAllRead(String email) {
         UserAccount recipient = findEnabledRecipient(email);
-        int updatedCount = notificationRepository.markAllUnreadAsRead(recipient.getId());
+        int updatedCount = notificationRepository.markAllUnreadAsRead(recipient.getId(), java.time.Instant.now());
         return new NotificationReadAllResponse(updatedCount);
     }
 
