@@ -1,6 +1,7 @@
 package com.fixmycity.attachment;
 
 import com.fixmycity.attachment.dto.IssueAttachmentResponse;
+import com.fixmycity.attachment.dto.IssueAttachmentPageResponse;
 import com.fixmycity.audit.AuditEventService;
 import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.CivicIssue;
@@ -9,6 +10,9 @@ import com.fixmycity.user.UserAccount;
 import com.fixmycity.user.UserAccountRepository;
 import com.fixmycity.user.UserRole;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +67,19 @@ public class IssueAttachmentService {
         findAccessibleIssue(issueId, actor);
         return attachmentRepository.findAllByIssue_IdOrderByCreatedAtAsc(issueId).stream()
                 .map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public IssueAttachmentPageResponse getAttachmentsPage(Long issueId, String email, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
+        if (size < 1 || size > 100) throw new IllegalArgumentException("Page size must be between 1 and 100.");
+        UserAccount actor = findEnabledUser(email);
+        findAccessibleIssue(issueId, actor);
+        Page<IssueAttachment> result = attachmentRepository.findAllByIssue_Id(issueId,
+                PageRequest.of(page, size, Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"))));
+        List<IssueAttachmentResponse> items = result.getContent().stream().map(this::toResponse).toList();
+        return new IssueAttachmentPageResponse(items, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages(), result.isFirst(), result.isLast());
     }
 
     @Transactional(readOnly = true)
