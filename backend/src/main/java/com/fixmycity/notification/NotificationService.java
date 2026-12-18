@@ -46,13 +46,20 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<NotificationResponse> getMyNotifications(String email, int page, int size, boolean unreadOnly) {
+    public Page<NotificationResponse> getMyNotifications(String email, int page, int size, boolean unreadOnly, NotificationType type) {
         UserAccount recipient = findEnabledRecipient(email);
         PageRequest pageable = PageRequest.of(page, size,
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        Page<Notification> notifications = unreadOnly
-                ? notificationRepository.findAllByRecipientIdAndReadAtIsNull(recipient.getId(), pageable)
-                : notificationRepository.findAllByRecipientId(recipient.getId(), pageable);
+        Page<Notification> notifications;
+        if (type != null && unreadOnly) {
+            notifications = notificationRepository.findAllByRecipientIdAndTypeAndReadAtIsNull(recipient.getId(), type, pageable);
+        } else if (type != null) {
+            notifications = notificationRepository.findAllByRecipientIdAndType(recipient.getId(), type, pageable);
+        } else if (unreadOnly) {
+            notifications = notificationRepository.findAllByRecipientIdAndReadAtIsNull(recipient.getId(), pageable);
+        } else {
+            notifications = notificationRepository.findAllByRecipientId(recipient.getId(), pageable);
+        }
         return notifications.map(this::toResponse);
     }
 

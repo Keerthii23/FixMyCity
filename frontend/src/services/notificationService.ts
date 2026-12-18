@@ -33,10 +33,10 @@ export async function getUnreadNotificationCount(token: string): Promise<number>
   return response.data.unreadCount;
 }
 
-export async function getNotifications(token: string, page = 0, size = 10, unreadOnly = false): Promise<NotificationPage> {
+export async function getNotifications(token: string, page = 0, size = 10, unreadOnly = false, type?: string): Promise<NotificationPage> {
   const response = await apiClient.get<NotificationPage>("/api/v1/notifications/mine/page", {
     headers: { Authorization: `Bearer ${token}` },
-    params: { page, size, unreadOnly }
+    params: { page, size, unreadOnly, ...(type ? { type } : {}) }
   });
   return response.data;
 }

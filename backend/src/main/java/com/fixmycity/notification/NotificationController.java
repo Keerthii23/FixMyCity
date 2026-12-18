@@ -38,8 +38,9 @@ public class NotificationController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
-            @RequestParam(defaultValue = "false") boolean unreadOnly) {
-        return notificationService.getMyNotifications(jwt.getSubject(), page, size, unreadOnly);
+            @RequestParam(defaultValue = "false") boolean unreadOnly,
+            @RequestParam(required = false) NotificationType type) {
+        return notificationService.getMyNotifications(jwt.getSubject(), page, size, unreadOnly, type);
     }
 
     @PatchMapping("/{notificationId}/read")
