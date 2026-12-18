@@ -12,6 +12,11 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
+security:
+  jwt:
+    secret: "VGhpc0lzQVN1ZmZpY2llbnRseUxvbmdUZXN0S2V5Rm9yRml4TXlDaXR5"
+    access-token-ttl: PT15M
+
 management:
   endpoints:
     web:
