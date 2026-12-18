@@ -66,6 +66,7 @@ describe("notifications page", () => {
     render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
 
     expect(await screen.findByText("Issue update")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View report #42" })).toHaveAttribute("href", "/issues/mine");
     expect(screen.getByText("1 unread notification · 10 notifications in this view.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /mark as read/i }));
 
@@ -74,6 +75,13 @@ describe("notifications page", () => {
     expect(screen.getByText("0 unread notifications · 10 notifications in this view.")).toBeInTheDocument();
     expect(mocks.getNotifications).toHaveBeenCalledWith("test-token", 0, 10, false, undefined);
     expect(mocks.getUnreadNotificationCount).toHaveBeenCalledWith("test-token");
+  });
+
+  it("does not render a report link for notifications without an issue", async () => {
+    mocks.getNotifications.mockResolvedValue(notificationPage([{ ...unread, issueId: null }]));
+    render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
+    await screen.findByText("Issue update");
+    expect(screen.queryByRole("link", { name: /view report/i })).not.toBeInTheDocument();
   });
 
   it("marks all notifications on the current page as read in one request", async () => {
