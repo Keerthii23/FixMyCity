@@ -2,6 +2,7 @@ package com.fixmycity.issue;
 
 import com.fixmycity.audit.AuditEventService;
 import com.fixmycity.category.IssueCategory;
+import com.fixmycity.department.DepartmentAssignmentException;
 import com.fixmycity.category.IssueCategoryRepository;
 import com.fixmycity.common.exception.ResourceNotFoundException;
 import com.fixmycity.issue.dto.CreateIssueRequest;
@@ -125,6 +126,36 @@ public class CivicIssueService {
         return toResponse(saved);
     }
 
+
+    public IssueResponse assignIssue(Long issueId, Long employeeId, String actorEmail) {
+        UserAccount actor = findEnabledUser(actorEmail);
+        if (actor.getRole() != UserRole.SYSTEM_ADMIN) {
+            throw new AccessDeniedException("Only system administrators can assign civic issues.");
+        }
+        CivicIssue issue = civicIssueRepository.findById(issueId)
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        if (issue.getStatus() != IssueStatus.IN_REVIEW) {
+            throw new InvalidStatusTransitionException(issue.getStatus(), IssueStatus.ASSIGNED);
+        }
+        UserAccount employee = userAccountRepository.findById(employeeId)
+                .filter(UserAccount::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("The requested employee was not found."));
+        if (employee.getRole() != UserRole.EMPLOYEE) {
+            throw new DepartmentAssignmentException("Only employee accounts can receive issue assignments.");
+        }
+        if (employee.getDepartment() == null) {
+            throw new DepartmentAssignmentException("The employee must belong to a department before receiving assignments.");
+        }
+        IssueStatus previous = issue.getStatus();
+        issue.assignTo(employee);
+        CivicIssue saved = civicIssueRepository.saveAndFlush(issue);
+        String comment = "Assigned to " + employee.getFullName() + " in " + employee.getDepartment().getCode() + ".";
+        historyRepository.saveAndFlush(new IssueStatusHistory(saved, actor, previous, IssueStatus.ASSIGNED, comment));
+        notificationService.createIssueStatusChanged(saved, previous, IssueStatus.ASSIGNED);
+        auditEventService.recordIssueAssigned(saved, employee, actor);
+        return toResponse(saved);
+    }
+
     private void saveLocationIfProvided(CivicIssue issue, IssueLocationRequest request) {
         if (request == null) return;
         locationRepository.saveAndFlush(new IssueLocation(issue, request.latitude(), request.longitude(),
@@ -153,6 +184,10 @@ public class CivicIssueService {
                 .orElse(null);
         return new IssueResponse(issue.getId(), issue.getTitle(), issue.getDescription(),
                 issue.getCategory().getId(), issue.getCategory().getName(), issue.getReporter().getId(),
+                issue.getAssignedEmployee() == null ? null : issue.getAssignedEmployee().getId(),
+                issue.getAssignedEmployee() == null ? null : issue.getAssignedEmployee().getFullName(),
+                issue.getAssignedDepartment() == null ? null : issue.getAssignedDepartment().getId(),
+                issue.getAssignedDepartment() == null ? null : issue.getAssignedDepartment().getName(),
                 issue.getStatus(), issue.getPriority(), issue.getCreatedAt(), issue.getUpdatedAt(), location);
     }
 }
