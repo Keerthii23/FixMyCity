@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { createIssue, getIssueCategories, uploadIssueAttachment, type IssueCategory } from "../services/issueService";
+import { createIssue, findSimilarIssues, getIssueCategories, uploadIssueAttachment, type IssueCategory, type SimilarIssueSuggestion } from "../services/issueService";
 
 function ReportIssuePage() {
   const { accessToken, user } = useAuth();
@@ -22,6 +22,10 @@ function ReportIssuePage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [submittedIssueId, setSubmittedIssueId] = useState<number | null>(null);
   const [uploadedFileKeys, setUploadedFileKeys] = useState<string[]>([]);
+  const [similarIssues, setSimilarIssues] = useState<SimilarIssueSuggestion[]>([]);
+  const [checkingSimilar, setCheckingSimilar] = useState(false);
+  const [similarError, setSimilarError] = useState("");
+  const [similarSearchCompleted, setSimilarSearchCompleted] = useState(false);
   const token = accessToken;
 
   useEffect(() => {
@@ -50,6 +54,23 @@ function ReportIssuePage() {
       () => setLocationMessage("Location permission was unavailable. You can enter the location manually."),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
+  }
+
+  async function handleCheckSimilar() {
+    if (!token || !categoryId || title.trim().length < 3) return;
+    setCheckingSimilar(true);
+    setSimilarError("");
+    setSimilarIssues([]);
+    setSimilarSearchCompleted(false);
+    try {
+      const matches = await findSimilarIssues(token, Number(categoryId), title.trim());
+      setSimilarIssues(matches);
+      setSimilarSearchCompleted(true);
+    } catch (requestError) {
+      setSimilarError(getApiErrorMessage(requestError));
+    } finally {
+      setCheckingSimilar(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -115,13 +136,29 @@ function ReportIssuePage() {
         <form className="auth-form" onSubmit={handleSubmit}>
           <label htmlFor="issueTitle">Issue title</label>
           <input id="issueTitle" required minLength={5} maxLength={120} value={title}
-            onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Broken street light" />
+            onChange={(event) => { setTitle(event.target.value); setSimilarIssues([]); setSimilarSearchCompleted(false); setSimilarError(""); }} placeholder="e.g. Broken street light" />
           <label htmlFor="issueCategory">Category</label>
           <select id="issueCategory" required value={categoryId} disabled={loadingCategories || categories.length === 0}
-            onChange={(event) => setCategoryId(event.target.value)}>
+            onChange={(event) => { setCategoryId(event.target.value); setSimilarIssues([]); setSimilarSearchCompleted(false); setSimilarError(""); }}>
             <option value="">Select a category</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
+          <button className="secondary-link" type="button" disabled={!categoryId || title.trim().length < 3 || checkingSimilar}
+            onClick={() => void handleCheckSimilar()}>
+            {checkingSimilar ? "Checking reports…" : "Check for similar reports"}
+          </button>
+          {similarError && <p className="form-error" role="alert">{similarError}</p>}
+          {similarIssues.length > 0 && (
+            <section aria-label="Similar reports">
+              <p className="field-hint">These active reports may describe the same issue. Review them before submitting.</p>
+              <ul className="attachment-selection">
+                {similarIssues.map((issue) => <li key={issue.id}>
+                  <strong>#{issue.id} · {issue.title}</strong> — {issue.status.replaceAll("_", " ")} · {new Date(issue.createdAt).toLocaleDateString()}
+                </li>)}
+              </ul>
+            </section>
+          )}
+          {similarSearchCompleted && similarIssues.length === 0 && !similarError && <p role="status" className="field-hint">No similar active reports were found.</p>}
           <label htmlFor="issueDescription">Description</label>
           <textarea id="issueDescription" required minLength={10} maxLength={5000} rows={5}
             value={description} onChange={(event) => setDescription(event.target.value)}
