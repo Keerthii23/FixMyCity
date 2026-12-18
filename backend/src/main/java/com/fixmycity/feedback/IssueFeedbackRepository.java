@@ -8,6 +8,7 @@ import java.util.List;
 public interface IssueFeedbackRepository extends JpaRepository<IssueFeedback, Long> {
     boolean existsByIssueId(Long issueId);
     java.util.Optional<IssueFeedback> findByIssueId(Long issueId);
+    java.util.Optional<IssueFeedback> findByIssueIdAndCitizenId(Long issueId, Long citizenId);
 
     @Query("select count(feedback), avg(feedback.rating) from IssueFeedback feedback")
     List<Object[]> summarizeAllFeedback();
