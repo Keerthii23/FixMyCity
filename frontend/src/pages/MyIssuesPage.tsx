@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/authService";
-import { addIssueComment, downloadIssueAttachment, getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueStatusHistoryEntry } from "../services/issueService";
+import { addIssueComment, downloadIssueAttachment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueFeedbackStatus, type IssueStatusHistoryEntry } from "../services/issueService";
 
 const PAGE_SIZE = 10;
 
@@ -35,6 +35,12 @@ function MyIssuesPage() {
   const [followUpSubmittingId, setFollowUpSubmittingId] = useState<number | null>(null);
   const [followUpErrors, setFollowUpErrors] = useState<Record<number, string>>({});
   const [followUpSuccess, setFollowUpSuccess] = useState<Record<number, string>>({});
+  const [feedbackByIssue, setFeedbackByIssue] = useState<Record<number, IssueFeedbackStatus>>({});
+  const [expandedFeedbackId, setExpandedFeedbackId] = useState<number | null>(null);
+  const [feedbackLoadingId, setFeedbackLoadingId] = useState<number | null>(null);
+  const [feedbackSubmittingId, setFeedbackSubmittingId] = useState<number | null>(null);
+  const [feedbackErrors, setFeedbackErrors] = useState<Record<number, string>>({});
+  const [feedbackDrafts, setFeedbackDrafts] = useState<Record<number, { rating: number; comment: string }>>({});
 
   useEffect(() => {
     let active = true;
@@ -166,6 +172,37 @@ function MyIssuesPage() {
     }
   }
 
+  async function toggleFeedback(issueId: number) {
+    if (expandedFeedbackId === issueId) { setExpandedFeedbackId(null); return; }
+    setExpandedFeedbackId(issueId);
+    if (feedbackByIssue[issueId] || feedbackLoadingId === issueId || !accessToken) return;
+    setFeedbackLoadingId(issueId);
+    setFeedbackErrors((current) => ({ ...current, [issueId]: "" }));
+    try {
+      const status = await getIssueFeedbackStatus(accessToken, issueId);
+      setFeedbackByIssue((current) => ({ ...current, [issueId]: status }));
+    } catch (requestError) {
+      setFeedbackErrors((current) => ({ ...current, [issueId]: getApiErrorMessage(requestError) }));
+    } finally {
+      setFeedbackLoadingId((current) => current === issueId ? null : current);
+    }
+  }
+
+  async function handleSubmitFeedback(issueId: number) {
+    if (!accessToken) return;
+    const draft = feedbackDrafts[issueId] ?? { rating: 5, comment: "" };
+    setFeedbackSubmittingId(issueId);
+    setFeedbackErrors((current) => ({ ...current, [issueId]: "" }));
+    try {
+      const feedback = await submitIssueFeedback(accessToken, issueId, draft.rating, draft.comment.trim() || undefined);
+      setFeedbackByIssue((current) => ({ ...current, [issueId]: { submitted: true, feedback } }));
+    } catch (requestError) {
+      setFeedbackErrors((current) => ({ ...current, [issueId]: getApiErrorMessage(requestError) }));
+    } finally {
+      setFeedbackSubmittingId((current) => current === issueId ? null : current);
+    }
+  }
+
   function clearFilters() {
     setStatusFilter("ALL");
     setPriorityFilter("ALL");
@@ -274,6 +311,40 @@ function MyIssuesPage() {
                   aria-controls={"issue-attachments-" + issue.id} onClick={() => void toggleIssueAttachments(issue.id)}>
                   {expandedAttachmentId === issue.id ? "Hide evidence" : "View evidence"}
                 </button>
+                {issue.status === "RESOLVED" && (
+                  <>
+                    <button className="secondary-link" type="button" aria-expanded={expandedFeedbackId === issue.id}
+                      aria-controls={"issue-feedback-" + issue.id} onClick={() => void toggleFeedback(issue.id)}>
+                      {expandedFeedbackId === issue.id ? "Hide resolution feedback" : "Rate this resolution"}
+                    </button>
+                    {expandedFeedbackId === issue.id && <section id={"issue-feedback-" + issue.id} aria-label={"Resolution feedback for " + issue.title}>
+                      {feedbackLoadingId === issue.id && <p role="status">Checking your feedback…</p>}
+                      {feedbackErrors[issue.id] && <p role="alert" className="form-error">{feedbackErrors[issue.id]}</p>}
+                      {feedbackByIssue[issue.id]?.submitted && feedbackByIssue[issue.id].feedback ? (
+                        <div><p role="status">You rated this resolution {feedbackByIssue[issue.id].feedback!.rating} out of 5.</p>
+                          {feedbackByIssue[issue.id].feedback!.comment && <p>{feedbackByIssue[issue.id].feedback!.comment}</p>}
+                        </div>
+                      ) : feedbackByIssue[issue.id] && (
+                        <form className="follow-up-form" onSubmit={(event) => { event.preventDefault(); void handleSubmitFeedback(issue.id); }}>
+                          <label htmlFor={"feedback-rating-" + issue.id}>Your rating</label>
+                          <select id={"feedback-rating-" + issue.id} value={feedbackDrafts[issue.id]?.rating ?? 5}
+                            onChange={(event) => setFeedbackDrafts((current) => ({ ...current, [issue.id]: { rating: Number(event.target.value), comment: current[issue.id]?.comment ?? "" } }))}>
+                            <option value={5}>5 - Excellent</option><option value={4}>4 - Good</option><option value={3}>3 - Average</option>
+                            <option value={2}>2 - Poor</option><option value={1}>1 - Very poor</option>
+                          </select>
+                          <label htmlFor={"feedback-comment-" + issue.id}>Comment (optional)</label>
+                          <textarea id={"feedback-comment-" + issue.id} maxLength={1000} rows={2}
+                            value={feedbackDrafts[issue.id]?.comment ?? ""}
+                            onChange={(event) => setFeedbackDrafts((current) => ({ ...current, [issue.id]: { rating: current[issue.id]?.rating ?? 5, comment: event.target.value } }))}
+                            placeholder="Share your experience with the resolution." />
+                          <button className="secondary-link" type="submit" disabled={feedbackSubmittingId === issue.id}>
+                            {feedbackSubmittingId === issue.id ? "Submitting…" : "Submit feedback"}
+                          </button>
+                        </form>
+                      )}
+                    </section>}
+                  </>
+                )}
                 {expandedAttachmentId === issue.id && <section id={"issue-attachments-" + issue.id} aria-label={"Evidence files for " + issue.title}>
                   {attachmentLoadingId === issue.id && <p role="status">Loading evidence files…</p>}
                   {attachmentErrors[issue.id] && <p role="alert">{attachmentErrors[issue.id]}</p>}

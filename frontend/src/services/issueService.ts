@@ -107,6 +107,23 @@ export async function uploadIssueAttachment(
   return response.data;
 }
 
+export interface IssueFeedback { id: number; issueId: number; rating: number; comment: string | null; createdAt: string; }
+export interface IssueFeedbackStatus { submitted: boolean; feedback: IssueFeedback | null; }
+
+export async function getIssueFeedbackStatus(token: string, issueId: number): Promise<IssueFeedbackStatus> {
+  const response = await apiClient.get<IssueFeedbackStatus>(`/api/v1/issues/${issueId}/feedback`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
+export async function submitIssueFeedback(token: string, issueId: number, rating: number, comment?: string): Promise<IssueFeedback> {
+  const response = await apiClient.post<IssueFeedback>(`/api/v1/issues/${issueId}/feedback`, { rating, ...(comment ? { comment } : {}) }, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return response.data;
+}
+
 export interface IssueStatusHistoryEntry { id: number; previousStatus: string | null; newStatus: string; comment: string; changedByName: string; changedAt: string; }
 
 export async function getAssignedIssueStatusHistory(token: string, issueId: number): Promise<IssueStatusHistoryEntry[]> {

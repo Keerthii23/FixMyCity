@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import MyIssuesPage from "./pages/MyIssuesPage";
-import { addIssueComment, getIssueAttachments, getIssueCategories, getMyIssueStatusHistory, searchMyIssues } from "./services/issueService";
+import { addIssueComment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({
@@ -13,7 +13,7 @@ vi.mock("./context/AuthContext", () => ({
     signOut: vi.fn()
   })
 }));
-vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), addIssueComment: vi.fn() }));
+vi.mock("./services/issueService", () => ({ searchMyIssues: vi.fn(), getIssueCategories: vi.fn(), getMyIssueStatusHistory: vi.fn(), getIssueAttachments: vi.fn(), addIssueComment: vi.fn(), getIssueFeedbackStatus: vi.fn(), submitIssueFeedback: vi.fn() }));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to load reports.") }));
 
 const issue = {
@@ -47,6 +47,37 @@ describe("citizen issue history page", () => {
     }));
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", { page: 0, size: 10 }));
+  });
+
+  it("lets citizens rate a resolved issue and then displays the saved feedback", async () => {
+    const resolvedIssue = { ...issue, status: "RESOLVED" };
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([resolvedIssue]));
+    vi.mocked(getIssueFeedbackStatus).mockResolvedValue({ submitted: false, feedback: null });
+    vi.mocked(submitIssueFeedback).mockResolvedValue({ id: 71, issueId: 12, rating: 4, comment: "Resolved quickly.", createdAt: "2026-12-18T12:00:00Z" });
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.click(screen.getByRole("button", { name: "Rate this resolution" }));
+    await screen.findByLabelText("Your rating");
+    await user.selectOptions(screen.getByLabelText("Your rating"), "4");
+    await user.type(screen.getByLabelText("Comment (optional)"), "Resolved quickly.");
+    await user.click(screen.getByRole("button", { name: "Submit feedback" }));
+    expect(await screen.findByText("You rated this resolution 4 out of 5.")).toBeInTheDocument();
+    expect(screen.getByText("Resolved quickly.")).toBeInTheDocument();
+    expect(submitIssueFeedback).toHaveBeenCalledWith("citizen-token", 12, 4, "Resolved quickly.");
+  });
+
+  it("shows previously submitted feedback without offering a second submission", async () => {
+    const resolvedIssue = { ...issue, status: "RESOLVED" };
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([resolvedIssue]));
+    vi.mocked(getIssueFeedbackStatus).mockResolvedValue({ submitted: true, feedback: { id: 70, issueId: 12, rating: 5, comment: "Great work.", createdAt: "2026-12-18T11:00:00Z" } });
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+    await user.click(screen.getByRole("button", { name: "Rate this resolution" }));
+    expect(await screen.findByText("You rated this resolution 5 out of 5.")).toBeInTheDocument();
+    expect(screen.getByText("Great work.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit feedback" })).not.toBeInTheDocument();
   });
 
   it("filters citizen reports by category and clears the category selection", async () => {
