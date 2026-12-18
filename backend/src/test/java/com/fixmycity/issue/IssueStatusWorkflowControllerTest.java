@@ -13,7 +13,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import java.util.List;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -41,7 +40,7 @@ class IssueStatusWorkflowControllerTest {
  }
  @Test void invalidStatusTransitionReturnsConflict()throws Exception{
   UserAccount employee=createUser("staff",UserRole.EMPLOYEE);CivicIssue issue=createIssue(createUser("owner",UserRole.CITIZEN));
-  mockMvc.perform(patch("/api/v1/issues/{id}/status",issue.getId()).with(jwt().jwt(t->t.subject(employee.getEmail()).claim("roles",List.of("EMPLOYEE"))))
+  mockMvc.perform(patch("/api/v1/issues/{id}/status",issue.getId()).with(jwt().jwt(t->t.subject(employee.getEmail())).authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
    .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESOLVED\"}"))
    .andExpect(status().isConflict());
  }
