@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EmployeeIssuesPage from "./pages/EmployeeIssuesPage";
@@ -52,7 +53,20 @@ describe("employee assigned issues page", () => {
     expect(await screen.findByRole("heading", { name: "Damaged street light" })).toBeInTheDocument();
     expect(screen.getByText(/Department: Electrical/)).toBeInTheDocument();
     expect(screen.getByText("ASSIGNED")).toBeInTheDocument();
-    expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10);
+    expect(getEmployeeIssues).toHaveBeenCalledWith("employee-token", 0, 10, undefined, undefined);
+  });
+
+  it("filters assigned issues by status and priority", async () => {
+    vi.mocked(getEmployeeIssues).mockResolvedValue({
+      items: [], page: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><EmployeeIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "My assigned issues" });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by status" }), "IN_PROGRESS");
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", undefined));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter assigned issues by priority" }), "HIGH");
+    await waitFor(() => expect(getEmployeeIssues).toHaveBeenLastCalledWith("employee-token", 0, 10, "IN_PROGRESS", "HIGH"));
   });
 
   it("shows an empty state when no issues are assigned", async () => {

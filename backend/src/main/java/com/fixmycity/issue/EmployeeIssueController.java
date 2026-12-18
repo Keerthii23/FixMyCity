@@ -25,7 +25,9 @@ public class EmployeeIssueController {
     @GetMapping("/mine")
     public IssuePageResponse getAssignedIssues(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return civicIssueService.getAssignedIssues(jwt.getSubject(), page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) IssueStatus status,
+            @RequestParam(required = false) IssuePriority priority) {
+        return civicIssueService.getAssignedIssues(jwt.getSubject(), page, size, status, priority);
     }
 }

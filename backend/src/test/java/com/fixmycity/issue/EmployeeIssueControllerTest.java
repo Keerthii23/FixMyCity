@@ -61,6 +61,29 @@ class EmployeeIssueControllerTest {
     }
 
     @Test
+    void employeeQueueCanBeFilteredByStatusAndPriority() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue assigned = new CivicIssue("Assigned status filter", "Waiting for work.", category, citizen);
+        assigned.assignTo(employee);
+        issues.saveAndFlush(assigned);
+        CivicIssue inProgress = new CivicIssue("In progress status filter", "Work is underway.", category, citizen);
+        inProgress.assignTo(employee);
+        inProgress.changeStatus(IssueStatus.IN_PROGRESS);
+        issues.saveAndFlush(inProgress);
+
+        mockMvc.perform(get("/api/v1/employee/issues/mine?status=IN_PROGRESS&priority=MEDIUM")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(inProgress.getId()))
+                .andExpect(jsonPath("$.items[0].status").value("IN_PROGRESS"));
+    }
+
+    @Test
     void citizenCannotAccessEmployeeIssueQueue() throws Exception {
         UserAccount citizen = createUser(UserRole.CITIZEN);
         mockMvc.perform(get("/api/v1/employee/issues/mine")
