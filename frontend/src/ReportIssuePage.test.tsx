@@ -3,12 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import ReportIssuePage from "./pages/ReportIssuePage";
-import { createIssue, getIssueCategories } from "./services/issueService";
+import { createIssue, getIssueCategories, uploadIssueAttachment } from "./services/issueService";
 
 vi.mock("./context/AuthContext", () => ({
   useAuth: () => ({ accessToken: "test-token", user: { id: 7, fullName: "Test Citizen", email: "citizen@example.test", role: "CITIZEN" } })
 }));
-vi.mock("./services/issueService", () => ({ createIssue: vi.fn(), getIssueCategories: vi.fn() }));
+vi.mock("./services/issueService", () => ({
+  createIssue: vi.fn(),
+  getIssueCategories: vi.fn(),
+  uploadIssueAttachment: vi.fn()
+}));
 vi.mock("./services/authService", () => ({ getApiErrorMessage: vi.fn(() => "Unable to submit the report.") }));
 
 describe("civic issue reporting form", () => {
@@ -46,5 +50,39 @@ describe("civic issue reporting form", () => {
         landmark: "Near the public library"
       }
     }));
+    expect(uploadIssueAttachment).not.toHaveBeenCalled();
+  });
+
+  it("uploads selected evidence and retries without creating a duplicate issue", async () => {
+    vi.mocked(getIssueCategories).mockResolvedValue([
+      { id: 2, name: "Street Lighting", slug: "street-lighting", description: "Street lights" }
+    ]);
+    vi.mocked(createIssue).mockResolvedValue({
+      id: 31, title: "Damaged light", description: "Light is broken near the crossing.",
+      categoryId: 2, categoryName: "Street Lighting", reporterId: 7, status: "OPEN", priority: "MEDIUM",
+      createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z"
+    });
+    vi.mocked(uploadIssueAttachment)
+      .mockRejectedValueOnce(new Error("temporary upload failure"))
+      .mockResolvedValueOnce({
+        id: 101, issueId: 31, uploadedById: 7, originalFileName: "evidence.png",
+        contentType: "image/png", fileSize: 8, createdAt: "2026-12-18T00:00:00Z"
+      });
+    const user = userEvent.setup();
+    render(<MemoryRouter><ReportIssuePage /></MemoryRouter>);
+
+    await user.type(screen.getByLabelText(/issue title/i), "Damaged light");
+    await user.selectOptions(await screen.findByLabelText(/category/i), "2");
+    await user.type(screen.getByLabelText(/description/i), "Light is broken near the crossing.");
+    const file = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "evidence.png", { type: "image/png" });
+    await user.upload(screen.getByLabelText(/attach photos/i), file);
+    await user.click(screen.getByRole("button", { name: /submit issue/i }));
+
+    expect(await screen.findByText(/issue #31 was created, but an image could not be uploaded/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /retry attachment upload/i }));
+
+    await waitFor(() => expect(uploadIssueAttachment).toHaveBeenCalledTimes(2));
+    expect(createIssue).toHaveBeenCalledTimes(1);
+    expect(uploadIssueAttachment).toHaveBeenLastCalledWith("test-token", 31, file);
   });
 });
