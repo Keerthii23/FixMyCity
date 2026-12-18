@@ -23,6 +23,15 @@ public class IssueFeedbackController {
         return feedbackService.getFeedbackStatus(jwt.getSubject(), issueId);
     }
 
+    @PutMapping
+    public FeedbackResponse updateFeedback(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long issueId,
+            @Valid @RequestBody CreateFeedbackRequest request
+    ) {
+        return feedbackService.updateFeedback(jwt.getSubject(), issueId, request);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public FeedbackResponse submitFeedback(
