@@ -1,0 +1,95 @@
+package com.fixmycity.issue;
+
+import com.fixmycity.category.IssueCategory;
+import com.fixmycity.category.IssueCategoryRepository;
+import com.fixmycity.department.Department;
+import com.fixmycity.department.DepartmentRepository;
+import com.fixmycity.user.UserAccount;
+import com.fixmycity.user.UserAccountRepository;
+import com.fixmycity.user.UserRole;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class EmployeeIssueControllerTest {
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserAccountRepository users;
+    @Autowired private IssueCategoryRepository categories;
+    @Autowired private DepartmentRepository departments;
+    @Autowired private CivicIssueRepository issues;
+    @Autowired private PasswordEncoder encoder;
+
+    @Test
+    void employeeSeesOnlyIssuesAssignedToTheirAccount() throws Exception {
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        UserAccount anotherEmployee = createEmployee(department);
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+
+        CivicIssue assignedToEmployee = new CivicIssue("My assigned issue", "Assigned to the current employee.", category, citizen);
+        assignedToEmployee.changeStatus(IssueStatus.IN_REVIEW);
+        assignedToEmployee.assignTo(employee);
+        issues.saveAndFlush(assignedToEmployee);
+
+        CivicIssue assignedElsewhere = new CivicIssue("Other employee issue", "Assigned to another employee.", category, citizen);
+        assignedElsewhere.changeStatus(IssueStatus.IN_REVIEW);
+        assignedElsewhere.assignTo(anotherEmployee);
+        issues.saveAndFlush(assignedElsewhere);
+
+        mockMvc.perform(get("/api/v1/employee/issues/mine?page=0&size=10")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].title").value("My assigned issue"))
+                .andExpect(jsonPath("$.items[0].assignedEmployeeId").value(employee.getId()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void citizenCannotAccessEmployeeIssueQueue() throws Exception {
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        mockMvc.perform(get("/api/v1/employee/issues/mine")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void employeeQueueRejectsUnboundedPageSizes() throws Exception {
+        UserAccount employee = createEmployee(createDepartment());
+        mockMvc.perform(get("/api/v1/employee/issues/mine?size=500")
+                        .with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    private Department createDepartment() {
+        String suffix = String.valueOf(System.nanoTime() % 1_000_000_000L);
+        return departments.saveAndFlush(new Department("Employee Queue " + suffix, "EQ" + suffix,
+                "Department for employee queue tests."));
+    }
+    private UserAccount createEmployee(Department department) {
+        UserAccount employee = createUser(UserRole.EMPLOYEE);
+        employee.assignDepartment(department);
+        return users.saveAndFlush(employee);
+    }
+    private UserAccount createUser(UserRole role) {
+        String email = "employee-queue-" + java.util.UUID.randomUUID() + "@example.test";
+        return users.saveAndFlush(new UserAccount("Employee Queue User", email,
+                encoder.encode("Strong-Password-123!"), role));
+    }
+}

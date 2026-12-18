@@ -1,0 +1,11 @@
+# Employee Assigned-Issues Inbox
+
+Employees can retrieve only the civic issues assigned to their own account.
+
+GET /api/v1/employee/issues/mine
+
+Query parameters:
+- page: zero-based page index, default 0.
+- size: page size from 1 to 50, default 20.
+
+Results are sorted newest first and use the standard issue page response. The employee identity is derived from the authenticated JWT subject; callers cannot provide another employee ID to broaden the query. Non-employee roles receive HTTP 403.
