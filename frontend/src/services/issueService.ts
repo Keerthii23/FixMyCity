@@ -40,10 +40,10 @@ export async function getEmployeeIssues(token: string, page = 0, size = 10): Pro
   return response.data;
 }
 
-export async function getDepartmentIssues(token: string, page = 0, size = 10): Promise<IssuePage<CreatedIssue>> {
+export async function getDepartmentIssues(token: string, page = 0, size = 10, status?: string, priority?: string): Promise<IssuePage<CreatedIssue>> {
   const response = await apiClient.get<IssuePage<CreatedIssue>>(
-    `/api/v1/department/issues/mine?page=${page}&size=${size}`,
-    { headers: { Authorization: `Bearer ${token}` } }
+    "/api/v1/department/issues/mine",
+    { headers: { Authorization: `Bearer ${token}` }, params: { page, size, ...(status ? { status } : {}), ...(priority ? { priority } : {}) } }
   );
   return response.data;
 }

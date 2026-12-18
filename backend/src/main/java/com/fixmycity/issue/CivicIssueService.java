@@ -185,7 +185,7 @@ public class CivicIssueService {
 
 
     @Transactional(readOnly = true)
-    public IssuePageResponse getDepartmentIssues(String email, int page, int size) {
+    public IssuePageResponse getDepartmentIssues(String email, int page, int size, IssueStatus status, IssuePriority priority) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 50) throw new IllegalArgumentException("Page size must be between 1 and 50.");
         UserAccount administrator = findEnabledUser(email);
@@ -195,8 +195,14 @@ public class CivicIssueService {
         if (administrator.getDepartment() == null) {
             return new IssuePageResponse(List.of(), page, size, 0, 0, page == 0, true);
         }
-        Page<CivicIssue> result = civicIssueRepository.findAllByAssignedDepartment_IdOrderByCreatedAtDesc(
-                administrator.getDepartment().getId(),
+        Specification<CivicIssue> specification = (root, query, criteriaBuilder) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.equal(root.get("assignedDepartment").get("id"), administrator.getDepartment().getId()));
+            if (status != null) predicates.add(criteriaBuilder.equal(root.get("status"), status));
+            if (priority != null) predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        Page<CivicIssue> result = civicIssueRepository.findAll(specification,
                 PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
