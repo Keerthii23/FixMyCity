@@ -38,7 +38,7 @@ describe("department issue queue page", () => {
     expect(await screen.findByRole("heading", { name: "Overflowing public bin" })).toBeInTheDocument();
     expect(screen.getByText(/Assigned employee: Field Employee/)).toBeInTheDocument();
     expect(screen.getByText(/Department: Sanitation/)).toBeInTheDocument();
-    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10);
+    expect(getDepartmentIssues).toHaveBeenCalledWith("department-token", 0, 10, undefined, undefined);
   });
 
   it("shows an empty state for an unassigned department administrator", async () => {
