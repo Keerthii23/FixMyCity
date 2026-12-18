@@ -10,6 +10,8 @@ import com.fixmycity.user.UserAccountRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 @Transactional
 public class CivicIssueService {
@@ -45,6 +47,29 @@ public class CivicIssueService {
         ));
 
         return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IssueResponse> getMyIssues(String authenticatedEmail) {
+        UserAccount reporter = findEnabledReporter(authenticatedEmail);
+        return civicIssueRepository.findAllByReporterIdOrderByCreatedAtDesc(reporter.getId())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public IssueResponse getMyIssue(String authenticatedEmail, Long issueId) {
+        UserAccount reporter = findEnabledReporter(authenticatedEmail);
+        CivicIssue issue = civicIssueRepository.findByIdAndReporterId(issueId, reporter.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        return toResponse(issue);
+    }
+
+    private UserAccount findEnabledReporter(String authenticatedEmail) {
+        return userAccountRepository.findByEmailIgnoreCase(authenticatedEmail)
+                .filter(UserAccount::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("The authenticated user account was not found."));
     }
 
     private IssueResponse toResponse(CivicIssue issue) {
