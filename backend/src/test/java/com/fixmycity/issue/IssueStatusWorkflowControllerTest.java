@@ -10,6 +10,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
@@ -27,14 +28,14 @@ class IssueStatusWorkflowControllerTest {
  @Test void employeeCanAdvanceIssueAndHistoryIsRecorded()throws Exception{
   UserAccount citizen=createUser("citizen",UserRole.CITIZEN),employee=createUser("employee",UserRole.EMPLOYEE);
   CivicIssue issue=createIssue(citizen);
-  mockMvc.perform(patch("/api/v1/issues/{id}/status",issue.getId()).with(jwt().jwt(t->t.subject(employee.getEmail()).claim("roles",List.of("EMPLOYEE"))))
+  mockMvc.perform(patch("/api/v1/issues/{id}/status",issue.getId()).with(jwt().jwt(t->t.subject(employee.getEmail())).authorities(new SimpleGrantedAuthority("ROLE_EMPLOYEE")))
    .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"IN_REVIEW\",\"comment\":\"Initial review started.\"}"))
    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_REVIEW"));
   org.assertj.core.api.Assertions.assertThat(history.countByIssueId(issue.getId())).isEqualTo(1);
  }
  @Test void citizenCannotChangeIssueStatus()throws Exception{
   UserAccount citizen=createUser("blocked",UserRole.CITIZEN);CivicIssue issue=createIssue(citizen);
-  mockMvc.perform(patch("/api/v1/issues/{id}/status",issue.getId()).with(jwt().jwt(t->t.subject(citizen.getEmail()).claim("roles",List.of("CITIZEN"))))
+  mockMvc.perform(patch("/api/v1/issues/{id}/status",issue.getId()).with(jwt().jwt(t->t.subject(citizen.getEmail())).authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
    .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"IN_REVIEW\"}"))
    .andExpect(status().isForbidden());
  }
