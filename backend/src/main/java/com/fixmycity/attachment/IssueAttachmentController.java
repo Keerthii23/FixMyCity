@@ -44,6 +44,8 @@ public class IssueAttachmentController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(attachment.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header(HttpHeaders.X_CONTENT_TYPE_OPTIONS, "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(attachment.resource());
     }
 }

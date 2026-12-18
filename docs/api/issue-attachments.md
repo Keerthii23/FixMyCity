@@ -11,3 +11,6 @@ The service accepts PNG, JPEG, and WebP images up to 5 MB. It checks file signat
 Issue access is enforced on every operation: citizens must own the issue, employees must be assigned to it, department administrators must belong to its assigned department, and system administrators may access any issue. Upload metadata is stored in MySQL and upload actions are written to the audit trail.
 
 Configure UPLOAD_DIR to a persistent, private directory in production. The default local directory is intended for development only; production deployments should use durable private storage and backups.
+
+
+Attachment downloads are returned as forced attachments with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. These headers prevent browsers from interpreting uploaded bytes as active content and discourage caching of private evidence files.
