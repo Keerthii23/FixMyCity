@@ -120,6 +120,42 @@ class AuditEventControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void systemAdministratorCanReadOneAuditEventById() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        AuditEvent event = auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.ISSUE_CREATED,
+                "CIVIC_ISSUE", 901L, "Issue created for detail lookup.", "request-detail-901"));
+
+        mockMvc.perform(get("/api/v1/admin/audit-events/{eventId}", event.getId())
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(event.getId()))
+                .andExpect(jsonPath("$.actorId").value(admin.getId()))
+                .andExpect(jsonPath("$.action").value("ISSUE_CREATED"))
+                .andExpect(jsonPath("$.resourceType").value("CIVIC_ISSUE"))
+                .andExpect(jsonPath("$.resourceId").value(901))
+                .andExpect(jsonPath("$.requestId").value("request-detail-901"));
+    }
+
+    @Test
+    void missingAuditEventReturnsNotFound() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/audit-events/{eventId}", 99999999L)
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nonSystemAdministratorsCannotReadIndividualAuditEvents() throws Exception {
+        UserAccount departmentAdmin = createUser(UserRole.DEPARTMENT_ADMIN);
+        mockMvc.perform(get("/api/v1/admin/audit-events/{eventId}", 1L)
+                        .with(jwt().jwt(token -> token.subject(departmentAdmin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isForbidden());
+    }
+
     private UserAccount createUser(UserRole role) {
         String email = "audit-" + java.util.UUID.randomUUID() + "@example.test";
         return users.saveAndFlush(new UserAccount("Audit Test User", email,
