@@ -4,6 +4,8 @@ import com.fixmycity.audit.AuditAction;
 import com.fixmycity.audit.AuditEventRepository;
 import com.fixmycity.category.IssueCategory;
 import com.fixmycity.category.IssueCategoryRepository;
+import com.fixmycity.department.Department;
+import com.fixmycity.department.DepartmentRepository;
 import com.fixmycity.issue.CivicIssue;
 import com.fixmycity.issue.CivicIssueRepository;
 import com.fixmycity.user.UserAccount;
@@ -51,6 +53,7 @@ class IssueAttachmentControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserAccountRepository users;
     @Autowired private IssueCategoryRepository categories;
+    @Autowired private DepartmentRepository departments;
     @Autowired private CivicIssueRepository issues;
     @Autowired private IssueAttachmentRepository attachments;
     @Autowired private AuditEventRepository auditEvents;
@@ -90,6 +93,41 @@ class IssueAttachmentControllerTest {
     }
 
     @Test
+    void assignedEmployeeCanUploadWorkEvidenceForTheirIssue() throws Exception {
+        UserAccount citizen = createUser();
+        Department department = createDepartment();
+        UserAccount employee = createEmployee(department);
+        CivicIssue issue = createIssue(citizen);
+        issue.assignTo(employee);
+        issues.saveAndFlush(issue);
+        MockMultipartFile file = new MockMultipartFile("file", "resolution.png", "image/png", PNG_HEADER);
+
+        mockMvc.perform(multipart("/api/v1/issues/{issueId}/attachments", issue.getId())
+                        .file(file).with(jwt().jwt(token -> token.subject(employee.getEmail()))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.uploadedById").value(employee.getId()))
+                .andExpect(jsonPath("$.originalFileName").value("resolution.png"));
+    }
+
+    @Test
+    void anotherEmployeeCannotUploadEvidenceToAnIssueTheyDoNotOwn() throws Exception {
+        UserAccount citizen = createUser();
+        Department department = createDepartment();
+        UserAccount assignedEmployee = createEmployee(department);
+        UserAccount otherEmployee = createEmployee(department);
+        CivicIssue issue = createIssue(citizen);
+        issue.assignTo(assignedEmployee);
+        issues.saveAndFlush(issue);
+        MockMultipartFile file = new MockMultipartFile("file", "resolution.png", "image/png", PNG_HEADER);
+
+        mockMvc.perform(multipart("/api/v1/issues/{issueId}/attachments", issue.getId())
+                        .file(file).with(jwt().jwt(token -> token.subject(otherEmployee.getEmail()))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EMPLOYEE"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void rejectsFilesThatDoNotContainAnAllowedImageSignature() throws Exception {
         UserAccount citizen = createUser();
         CivicIssue issue = createIssue(citizen);
@@ -124,6 +162,20 @@ class IssueAttachmentControllerTest {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
             }
         }
+    }
+
+    private Department createDepartment() {
+        String suffix = String.valueOf(System.nanoTime() % 1_000_000_000L);
+        return departments.saveAndFlush(new Department("Attachment Dept " + suffix, "AT" + suffix,
+                "Department for attachment tests."));
+    }
+
+    private UserAccount createEmployee(Department department) {
+        String email = "attachment-employee-" + java.util.UUID.randomUUID() + "@example.test";
+        UserAccount employee = new UserAccount("Attachment Employee", email,
+                encoder.encode("Strong-Password-123!"), UserRole.EMPLOYEE);
+        employee.assignDepartment(department);
+        return users.saveAndFlush(employee);
     }
 
     private UserAccount createUser() {
