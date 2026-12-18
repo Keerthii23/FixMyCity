@@ -11,6 +11,7 @@ import com.fixmycity.issue.dto.IssueLocationResponse;
 import com.fixmycity.issue.dto.IssuePageResponse;
 import com.fixmycity.issue.dto.IssueResponse;
 import com.fixmycity.issue.dto.IssueStatusHistoryResponse;
+import com.fixmycity.issue.dto.IssueStatusHistoryPageResponse;
 import com.fixmycity.issue.dto.IssueCommentRequest;
 import com.fixmycity.issue.dto.SimilarIssueResponse;
 import com.fixmycity.issue.dto.UpdateIssueStatusRequest;
@@ -113,6 +114,24 @@ public class CivicIssueService {
                         history.getNewStatus(), history.getComment(), history.getChangedBy().getFullName(),
                         history.getChangedAt()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public IssueStatusHistoryPageResponse getMyIssueStatusHistoryPage(String email, Long issueId, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
+        if (size < 1 || size > 100) throw new IllegalArgumentException("Page size must be between 1 and 100.");
+        UserAccount reporter = findEnabledUser(email);
+        CivicIssue issue = civicIssueRepository.findByIdAndReporterId(issueId, reporter.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
+        Page<IssueStatusHistory> result = historyRepository.findAllByIssue_Id(issue.getId(),
+                PageRequest.of(page, size, Sort.by(Sort.Order.asc("changedAt"), Sort.Order.asc("id"))));
+        List<IssueStatusHistoryResponse> items = result.getContent().stream()
+                .map(history -> new IssueStatusHistoryResponse(history.getId(), history.getPreviousStatus(),
+                        history.getNewStatus(), history.getComment(), history.getChangedBy().getFullName(),
+                        history.getChangedAt()))
+                .toList();
+        return new IssueStatusHistoryPageResponse(items, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages(), result.isFirst(), result.isLast());
     }
 
     @Transactional(readOnly = true)
