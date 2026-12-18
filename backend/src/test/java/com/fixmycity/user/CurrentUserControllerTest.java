@@ -1,5 +1,7 @@
 package com.fixmycity.user;
 
+import com.fixmycity.audit.AuditAction;
+import com.fixmycity.audit.AuditEventRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -8,10 +10,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,39 +21,62 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class CurrentUserControllerTest {
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private UserAccountRepository userRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserAccountRepository userRepository;
+    @Autowired private AuditEventRepository auditEvents;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     @Test
     void currentUserReturnsOnlySafeAccountFields() throws Exception {
-        String email = "profile-" + java.util.UUID.randomUUID() + "@example.test";
-        UserAccount account = userRepository.saveAndFlush(new UserAccount(
-                "Profile Citizen", email, passwordEncoder.encode("Strong-Password-123!"), UserRole.CITIZEN
-        ));
-
-        mockMvc.perform(get("/api/v1/users/me")
-                        .with(jwt().jwt(token -> token.subject(email))))
+        UserAccount account = createUser();
+        mockMvc.perform(get("/api/v1/users/me").with(jwt().jwt(token -> token.subject(account.getEmail()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(account.getId()))
                 .andExpect(jsonPath("$.fullName").value("Profile Citizen"))
-                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.email").value(account.getEmail()))
                 .andExpect(jsonPath("$.role").value("CITIZEN"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
-
         assertThat(account.getPasswordHash()).startsWith("$2");
     }
 
     @Test
+    void userCanUpdateOnlyTheirOwnDisplayNameAndChangeIsAudited() throws Exception {
+        UserAccount account = createUser();
+        mockMvc.perform(patch("/api/v1/users/me")
+                        .with(jwt().jwt(token -> token.subject(account.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Updated Profile Name\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Updated Profile Name"))
+                .andExpect(jsonPath("$.email").value(account.getEmail()))
+                .andExpect(jsonPath("$.role").value("CITIZEN"));
+
+        UserAccount updated = userRepository.findById(account.getId()).orElseThrow();
+        assertThat(updated.getFullName()).isEqualTo("Updated Profile Name");
+        assertThat(updated.getEmail()).isEqualTo(account.getEmail());
+        assertThat(updated.getRole()).isEqualTo(UserRole.CITIZEN);
+        assertThat(auditEvents.countByActor_IdAndAction(account.getId(), AuditAction.PROFILE_UPDATED)).isEqualTo(1);
+    }
+
+    @Test
+    void profileUpdateRejectsBlankOrTooShortNames() throws Exception {
+        UserAccount account = createUser();
+        mockMvc.perform(patch("/api/v1/users/me")
+                        .with(jwt().jwt(token -> token.subject(account.getEmail())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\" \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void missingOrDisabledAuthenticatedAccountIsNotReturned() throws Exception {
-        mockMvc.perform(get("/api/v1/users/me")
-                        .with(jwt().jwt(token -> token.subject("missing@example.test"))))
+        mockMvc.perform(get("/api/v1/users/me").with(jwt().jwt(token -> token.subject("missing@example.test"))))
                 .andExpect(status().isNotFound());
+    }
+
+    private UserAccount createUser() {
+        String email = "profile-" + java.util.UUID.randomUUID() + "@example.test";
+        return userRepository.saveAndFlush(new UserAccount("Profile Citizen", email,
+                passwordEncoder.encode("Strong-Password-123!"), UserRole.CITIZEN));
     }
 }

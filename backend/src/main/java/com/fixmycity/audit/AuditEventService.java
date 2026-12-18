@@ -41,6 +41,10 @@ public class AuditEventService {
                 issue.getId(), "A civic issue was assigned to employee " + employee.getId() + ".",
                 MDC.get("requestId")));
     }
+    public void recordProfileUpdated(UserAccount account) {
+        repository.save(new AuditEvent(account, AuditAction.PROFILE_UPDATED, "USER_ACCOUNT",
+                account.getId(), "A user updated their profile.", MDC.get("requestId")));
+    }
     public void recordEmployeeAssignedToDepartment(UserAccount employee, Department department, UserAccount actor) {
         repository.save(new AuditEvent(actor, AuditAction.EMPLOYEE_ASSIGNED_TO_DEPARTMENT, "USER_ACCOUNT",
                 employee.getId(), "An employee was assigned to department " + department.getCode() + ".",
