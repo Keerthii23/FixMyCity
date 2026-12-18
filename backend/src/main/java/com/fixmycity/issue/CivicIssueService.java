@@ -101,7 +101,7 @@ public class CivicIssueService {
             return criteriaBuilder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
         Page<CivicIssue> result = civicIssueRepository.findAll(specification,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+                PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
                 result.isFirst(), result.isLast());
@@ -147,7 +147,7 @@ public class CivicIssueService {
             throw new AccessDeniedException("Only employees can view their assigned issue queue.");
         }
         Page<CivicIssue> result = civicIssueRepository.findAllByAssignedEmployee_IdOrderByCreatedAtDesc(
-                employee.getId(), PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+                employee.getId(), PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
                 result.isFirst(), result.isLast());
@@ -167,7 +167,7 @@ public class CivicIssueService {
         }
         Page<CivicIssue> result = civicIssueRepository.findAllByAssignedDepartment_IdOrderByCreatedAtDesc(
                 administrator.getDepartment().getId(),
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+                PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
         return new IssuePageResponse(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
                 result.isFirst(), result.isLast());
