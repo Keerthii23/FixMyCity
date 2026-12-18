@@ -1,5 +1,6 @@
 package com.fixmycity.audit;
 
+import com.fixmycity.department.Department;
 import com.fixmycity.issue.CivicIssue;
 import com.fixmycity.issue.IssueStatus;
 import com.fixmycity.user.UserAccount;
@@ -11,30 +12,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class AuditEventService {
     private final AuditEventRepository repository;
-
-    public AuditEventService(AuditEventRepository repository) {
-        this.repository = repository;
-    }
+    public AuditEventService(AuditEventRepository repository) { this.repository = repository; }
 
     public void recordIssueCreated(CivicIssue issue) {
         repository.save(new AuditEvent(issue.getReporter(), AuditAction.ISSUE_CREATED, "CIVIC_ISSUE",
                 issue.getId(), "Citizen submitted a civic issue report.", MDC.get("requestId")));
     }
-
     public void recordIssueStatusChanged(CivicIssue issue, IssueStatus previous, IssueStatus next,
                                          UserAccount actor) {
         repository.save(new AuditEvent(actor, AuditAction.ISSUE_STATUS_CHANGED, "CIVIC_ISSUE",
                 issue.getId(), "Issue status changed from " + previous + " to " + next + ".",
                 MDC.get("requestId")));
     }
-
     public void recordAccountRegistered(UserAccount account) {
         repository.save(new AuditEvent(account, AuditAction.ACCOUNT_REGISTERED, "USER_ACCOUNT",
                 account.getId(), "A citizen account was registered.", MDC.get("requestId")));
     }
-
     public void recordLoginSucceeded(UserAccount account) {
         repository.save(new AuditEvent(account, AuditAction.LOGIN_SUCCEEDED, "USER_ACCOUNT",
                 account.getId(), "A user signed in successfully.", MDC.get("requestId")));
+    }
+    public void recordDepartmentCreated(Department department, UserAccount actor) {
+        repository.save(new AuditEvent(actor, AuditAction.DEPARTMENT_CREATED, "DEPARTMENT",
+                department.getId(), "A department was created.", MDC.get("requestId")));
     }
 }
