@@ -76,4 +76,33 @@ describe("citizen issue history page", () => {
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   });
+
+  it("applies an inclusive submitted date range and can clear all filters", async () => {
+    vi.mocked(searchMyIssues).mockResolvedValue(issuePage([issue]));
+    const user = userEvent.setup();
+    render(<MemoryRouter><MyIssuesPage /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "Blocked public drain" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by status" }), "RESOLVED");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by priority" }), "HIGH");
+    await user.type(screen.getByRole("textbox", { name: "Filter submitted from" }), "2026-12-01");
+    await user.type(screen.getByRole("textbox", { name: "Filter submitted to" }), "2026-12-18");
+
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0,
+      size: 10,
+      status: "RESOLVED",
+      priority: "HIGH",
+      createdFrom: new Date("2026-12-01T00:00:00").toISOString(),
+      createdTo: new Date("2026-12-18T23:59:59.999").toISOString()
+    }));
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(searchMyIssues).toHaveBeenLastCalledWith("citizen-token", {
+      page: 0, size: 10
+    }));
+    expect(screen.getByRole("textbox", { name: "Filter submitted from" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Filter submitted to" })).toHaveValue("");
+  });
+
 });
