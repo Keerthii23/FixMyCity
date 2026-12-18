@@ -9,6 +9,7 @@ import java.util.Locale;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import com.fixmycity.common.exception.ResourceNotFoundException;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,11 +63,20 @@ public class AuditEventQueryService {
         PageRequest pageable = PageRequest.of(page, size,
                 Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id")));
         Page<AuditEvent> events = repository.findAll(specification, pageable);
-        return new AuditEventPageResponse(events.getContent().stream().map(event ->
-                new AuditEventResponse(event.getId(), event.getActor().getId(),
-                        event.getActor().getRole().name(), event.getAction(), event.getResourceType(),
-                        event.getResourceId(), event.getSummary(), event.getRequestId(), event.getOccurredAt())
-        ).toList(), events.getNumber(), events.getSize(), events.getTotalElements(),
+        return new AuditEventPageResponse(events.getContent().stream().map(this::toResponse).toList(),
+                events.getNumber(), events.getSize(), events.getTotalElements(),
                 events.getTotalPages(), events.isFirst(), events.isLast());
+    }
+
+    public AuditEventResponse getEvent(Long eventId) {
+        AuditEvent event = repository.findById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("The requested audit event was not found."));
+        return toResponse(event);
+    }
+
+    private AuditEventResponse toResponse(AuditEvent event) {
+        return new AuditEventResponse(event.getId(), event.getActor().getId(),
+                event.getActor().getRole().name(), event.getAction(), event.getResourceType(),
+                event.getResourceId(), event.getSummary(), event.getRequestId(), event.getOccurredAt());
     }
 }
