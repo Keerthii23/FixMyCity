@@ -171,6 +171,29 @@ class CitizenIssueHistoryControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void paginatedTimelineCanBeFilteredByTargetStatus() throws Exception {
+        UserAccount citizen = createCitizen("timeline-status-filter");
+        IssueCategory category = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
+        CivicIssue issue = issueRepository.saveAndFlush(
+                new CivicIssue("Filtered timeline", "Filter by target status.", category, citizen));
+        historyRepository.saveAndFlush(new IssueStatusHistory(issue, citizen, IssueStatus.OPEN,
+                IssueStatus.IN_REVIEW, "Review started."));
+        historyRepository.saveAndFlush(new IssueStatusHistory(issue, citizen, IssueStatus.IN_REVIEW,
+                IssueStatus.ASSIGNED, "Assigned to a team."));
+        historyRepository.saveAndFlush(new IssueStatusHistory(issue, citizen, IssueStatus.ASSIGNED,
+                IssueStatus.IN_PROGRESS, "Work started."));
+
+        mockMvc.perform(get("/api/v1/issues/{issueId}/history/page?newStatus=ASSIGNED", issue.getId())
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].newStatus").value("ASSIGNED"))
+                .andExpect(jsonPath("$.items[0].comment").value("Assigned to a team."))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
     private UserAccount createCitizen(String prefix) {
         String email = prefix + "-" + java.util.UUID.randomUUID() + "@example.test";
         return userRepository.saveAndFlush(new UserAccount(

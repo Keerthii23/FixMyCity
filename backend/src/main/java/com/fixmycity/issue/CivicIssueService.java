@@ -117,14 +117,17 @@ public class CivicIssueService {
     }
 
     @Transactional(readOnly = true)
-    public IssueStatusHistoryPageResponse getMyIssueStatusHistoryPage(String email, Long issueId, int page, int size) {
+    public IssueStatusHistoryPageResponse getMyIssueStatusHistoryPage(String email, Long issueId, int page, int size, IssueStatus newStatus) {
         if (page < 0) throw new IllegalArgumentException("Page index cannot be negative.");
         if (size < 1 || size > 100) throw new IllegalArgumentException("Page size must be between 1 and 100.");
         UserAccount reporter = findEnabledUser(email);
         CivicIssue issue = civicIssueRepository.findByIdAndReporterId(issueId, reporter.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("The requested issue was not found."));
-        Page<IssueStatusHistory> result = historyRepository.findAllByIssue_Id(issue.getId(),
-                PageRequest.of(page, size, Sort.by(Sort.Order.asc("changedAt"), Sort.Order.asc("id"))));
+        PageRequest pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Order.asc("changedAt"), Sort.Order.asc("id")));
+        Page<IssueStatusHistory> result = newStatus == null
+                ? historyRepository.findAllByIssue_Id(issue.getId(), pageable)
+                : historyRepository.findAllByIssue_IdAndNewStatus(issue.getId(), newStatus, pageable);
         List<IssueStatusHistoryResponse> items = result.getContent().stream()
                 .map(history -> new IssueStatusHistoryResponse(history.getId(), history.getPreviousStatus(),
                         history.getNewStatus(), history.getComment(), history.getChangedBy().getFullName(),
