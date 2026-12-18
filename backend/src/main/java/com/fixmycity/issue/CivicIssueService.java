@@ -147,18 +147,13 @@ public class CivicIssueService {
         if (normalized.length() < 3 || normalized.length() > 120) {
             throw new IllegalArgumentException("Search text must contain between 3 and 120 characters.");
         }
-        String pattern = "%" + normalized.toLowerCase(Locale.ROOT) + "%";
-        Specification<CivicIssue> specification = (root, criteriaQuery, criteriaBuilder) -> criteriaBuilder.and(
-                criteriaBuilder.equal(root.get("category").get("id"), categoryId),
-                root.get("status").in(IssueStatus.OPEN, IssueStatus.IN_REVIEW, IssueStatus.ASSIGNED, IssueStatus.IN_PROGRESS),
-                criteriaBuilder.or(
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern),
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("description")), pattern)));
-        return civicIssueRepository.findAll(specification, PageRequest.of(0, 5,
-                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))))
-                .getContent().stream()
+        Page<CivicIssue> matches = civicIssueRepository.findSimilarIssues(categoryId,
+                List.of(IssueStatus.OPEN, IssueStatus.IN_REVIEW, IssueStatus.ASSIGNED, IssueStatus.IN_PROGRESS),
+                normalized.toLowerCase(Locale.ROOT), PageRequest.of(0, 5,
+                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+        return matches.getContent().stream()
                 .map(issue -> new SimilarIssueResponse(issue.getId(), issue.getTitle(), issue.getStatus(), issue.getCreatedAt()))
-                .toList();
+                .toList();      .toList();
     }
 
     public IssueResponse transitionStatus(String email, Long issueId, UpdateIssueStatusRequest request) {
