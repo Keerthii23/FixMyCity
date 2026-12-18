@@ -65,14 +65,14 @@ class CitizenIssueSearchControllerTest {
         UserAccount citizen = createCitizen("similar-search");
         UserAccount other = createCitizen("similar-owner");
         IssueCategory category = categories.findAllByActiveTrueOrderBySortOrderAscNameAsc().get(0);
-        CivicIssue matching = issues.saveAndFlush(new CivicIssue("Broken street light", "A lamp is broken near the crossing.", category, other));
-        issues.saveAndFlush(new CivicIssue("Pothole near crossing", "A large road hole.", category, other));
-        mockMvc.perform(get("/api/v1/issues/similar?categoryId=" + category.getId() + "&query=street%20light")
+        CivicIssue matching = issues.saveAndFlush(new CivicIssue("Unique Beacon Marker", "A unique beacon marker is damaged near the crossing.", category, other));
+        issues.saveAndFlush(new CivicIssue("Unrelated Drain Marker", "An unrelated drainage marker.", category, other));
+        mockMvc.perform(get("/api/v1/issues/similar?categoryId=" + category.getId() + "&query=unique%20beacon")
                         .with(jwt().jwt(token -> token.subject(citizen.getEmail()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(matching.getId()))
-                .andExpect(jsonPath("$[0].title").value("Broken street light"))
+                .andExpect(jsonPath("$[0].title").value("Unique Beacon Marker"))
                 .andExpect(jsonPath("$[0].description").doesNotExist())
                 .andExpect(jsonPath("$[0].reporterId").doesNotExist());
     }
