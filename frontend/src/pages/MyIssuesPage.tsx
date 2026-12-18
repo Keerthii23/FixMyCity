@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import IssueSlaIndicator from "../components/IssueSlaIndicator";
 import { getApiErrorMessage } from "../services/authService";
 import { addIssueComment, downloadIssueAttachment, getIssueAttachments, getIssueCategories, getIssueFeedbackStatus, getMyIssueStatusHistory, searchMyIssues, submitIssueFeedback, type CreatedIssue, type IssueAttachment, type IssueCategory, type IssueFeedbackStatus, type IssueStatusHistoryEntry } from "../services/issueService";
 
@@ -306,6 +307,7 @@ function MyIssuesPage() {
                 <p className="issue-category">{issue.categoryName} · #{issue.id} · {issue.priority}</p>
                 <p className="issue-description">{issue.description}</p>
                 <p className="issue-date">Submitted {new Date(issue.createdAt).toLocaleDateString()}</p>
+                <IssueSlaIndicator issue={issue} />
                 <button className="secondary-link" type="button" aria-expanded={expandedIssueId === issue.id} aria-controls={"issue-history-" + issue.id} onClick={() => void toggleIssueHistory(issue.id)}>{expandedIssueId === issue.id ? "Hide status history" : "View status history"}</button>
                 <button className="secondary-link" type="button" aria-expanded={expandedAttachmentId === issue.id}
                   aria-controls={"issue-attachments-" + issue.id} onClick={() => void toggleIssueAttachments(issue.id)}>
