@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -153,6 +155,31 @@ class AuditEventControllerTest {
         mockMvc.perform(get("/api/v1/admin/audit-events/{eventId}", 1L)
                         .with(jwt().jwt(token -> token.subject(departmentAdmin.getEmail()))
                                 .authorities(new SimpleGrantedAuthority("ROLE_DEPARTMENT_ADMIN"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void systemAdministratorCanDownloadFilteredAuditEventsAsCsv() throws Exception {
+        UserAccount admin = createUser(UserRole.SYSTEM_ADMIN);
+        auditEvents.saveAndFlush(new AuditEvent(admin, AuditAction.ISSUE_CREATED, "CIVIC_ISSUE",
+                9901L, "Exported issue, with comma.", "export-request-9901"));
+
+        mockMvc.perform(get("/api/v1/admin/audit-events/export?action=ISSUE_CREATED&page=0&size=10")
+                        .with(jwt().jwt(token -> token.subject(admin.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_SYSTEM_ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"audit-events.csv\""))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Exported issue, with comma.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("export-request-9901")));
+    }
+
+    @Test
+    void citizenCannotExportAdministrativeAuditEvents() throws Exception {
+        UserAccount citizen = createUser(UserRole.CITIZEN);
+        mockMvc.perform(get("/api/v1/admin/audit-events/export")
+                        .with(jwt().jwt(token -> token.subject(citizen.getEmail()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
                 .andExpect(status().isForbidden());
     }
 
