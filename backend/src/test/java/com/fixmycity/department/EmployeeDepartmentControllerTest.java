@@ -16,8 +16,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,8 +50,7 @@ class EmployeeDepartmentControllerTest {
                 .andExpect(jsonPath("$.departmentId").value(department.getId()))
                 .andExpect(jsonPath("$.departmentCode").value(department.getCode()));
 
-        UserAccount updated = users.findById(employee.getId()).orElseThrow();
-        assertEquals(department.getId(), updated.getDepartment().getId());
+        assertTrue(users.existsByIdAndDepartment_Id(employee.getId(), department.getId()));
         assertEquals(1, auditEvents.countByActor_IdAndAction(admin.getId(),
                 AuditAction.EMPLOYEE_ASSIGNED_TO_DEPARTMENT));
     }
